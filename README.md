@@ -23,7 +23,15 @@ A lightweight, always-on-top Spotify mini player and queue/lyrics widget for Win
 - **Synced / Built-in Lyrics:** Automatic lyrics fetching and display inside the widget.
 - **Windows SMTC Integration:** Reads media metadata and playback state directly from Windows System Media Transport Controls.
 - **OAuth PKCE Authentication:** Secure login flow using your own Spotify Client ID (no Client Secret required).
-- **Customizable UI:** Includes custom font support (`Spotify-Font/` & `PlusJakartaSans`) and clean styling in `ui/`.
+- **Customizable UI & 2 Themes:** Switch between 2 built-in themes, with custom font support and clean styling in `ui/`.
+
+### Preview
+> *(Drop your screenshots into the `screenshots/` folder as `preview-1.png` and `preview-2.png` to display them here.)*
+<!--
+| Theme 1 | Theme 2 |
+| :---: | :---: |
+| ![Theme 1](screenshots/preview-1.png) | ![Theme 2](screenshots/preview-2.png) |
+-->
 
 ### Project Structure
 ```text
@@ -93,7 +101,7 @@ Widget mini player Spotify yang ringan dan *always-on-top* dengan fitur queue & 
 - **Dukungan Lirik:** Pengambilan dan tampilan lirik lagu bawaan di dalam widget.
 - **Integrasi Windows SMTC:** Membaca metadata dan status pemutaran langsung dari Windows System Media Transport Controls.
 - **Autentikasi OAuth PKCE:** Proses login aman menggunakan Client ID Spotify milikmu sendiri (tanpa perlu Client Secret).
-- **UI Mudah Dikustomisasi:** Mendukung font kustom (`Spotify-Font/` & `PlusJakartaSans`) dan styling di folder `ui/`.
+- **UI Mudah Dikustomisasi & 2 Tema:** Bisa berpindah antara 2 tema bawaan, mendukung font kustom, dan styling di folder `ui/`.
 
 ### Cara Setup & Pemakaian
 
