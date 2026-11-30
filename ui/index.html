@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spotify Mini Widget</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="widget" class="widget" data-style="spotify">
+    <!-- Apple Music Mesh Gradient Background Layer -->
+    <div id="meshBg" class="mesh-bg hidden">
+      <div class="mesh-blob blob-1"></div>
+      <div class="mesh-blob blob-2"></div>
+      <div class="mesh-blob blob-3"></div>
+    </div>
+
+    <!-- Collapsed Notch / Dynamic Island Pill -->
+    <div id="notchPill" class="notch-pill hidden" data-tauri-drag-region>
+      <img id="notchCover" class="notch-cover hidden" alt="Cover" />
+      <div id="notchCoverFallback" class="notch-cover-fallback">♪</div>
+      <div class="notch-text" data-tauri-drag-region>
+        <div id="notchLyric" class="notch-lyric">Menunggu Spotify...</div>
+        <div id="notchSub" class="notch-sub">Putar lagu di Spotify</div>
+      </div>
+      <div id="notchControls" class="notch-controls hidden">
+        <button id="notchPrevBtn" class="notch-ctrl-btn" title="Sebelumnya">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="notchPlayBtn" class="notch-ctrl-btn notch-play" title="Play / Pause">
+          <svg id="notchPlayIcon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="notchPauseIcon" class="hidden" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        </button>
+        <button id="notchNextBtn" class="notch-ctrl-btn" title="Berikutnya">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+      </div>
+      <div id="notchEq" class="notch-eq">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+
+    <!-- Ghost Mode Floating Indicator -->
+    <div id="ghostBanner" class="ghost-banner hidden">
+      GHOST MODE • Tekan <b>Alt+Shift+G</b> untuk kembali normal
+    </div>
+
+    <!-- Top Drag & Control Bar -->
+    <header class="topbar" data-tauri-drag-region>
+      <div class="topbar-left" data-tauri-drag-region>
+        <span class="spotify-dot" title="Spotify Sync"></span>
+        <span id="modeBadge" class="mode-badge">SPOTIFY</span>
+      </div>
+
+      <div class="drag-grip" data-tauri-drag-region title="Geser widget">
+        <span></span><span></span><span></span>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="queueBtn" class="icon-btn" title="Antrean Lagu (Queue)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/>
+          </svg>
+        </button>
+        <button id="notchBtn" class="icon-btn" title="Mode Notch / Dynamic Island">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <rect x="3" y="8" width="18" height="8" rx="4" />
+          </svg>
+        </button>
+        <button id="ghostBtn" class="icon-btn" title="Ghost Mode / Tembus Klik (Alt+Shift+G)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M12 2a7 7 0 0 0-7 7v11.5l2.5-2 2.5 2 2-1.6 2 1.6 2.5-2 2.5 2V9a7 7 0 0 0-7-7zm-2.5 9a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm5 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/>
+          </svg>
+        </button>
+        <button id="lyricsOnlyBtn" class="icon-btn" title="Mode Lirik-Only (Hover untuk kontrol)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M4 5h16v2H4V5zm0 6h12v2H4v-2zm0 6h16v2H4v-2z"/>
+          </svg>
+        </button>
+        <button id="pinBtn" class="icon-btn active" title="Always on Top (Aktif)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
+          </svg>
+        </button>
+        <button id="lyricsToggleBtn" class="icon-btn active" title="Tampilkan / Sembunyikan Lirik">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+          </svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" title="Pengaturan Tampilan">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
+          </svg>
+        </button>
+        <button id="closeBtn" class="icon-btn close-btn" title="Tutup">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+            <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Queue Popover -->
+    <div id="queuePopover" class="settings-popover hidden">
+      <div class="settings-header">
+        <span>Antrean Berikutnya</span>
+        <button id="refreshQueueBtn" class="text-btn">Refresh</button>
+      </div>
+      <div id="queueAuthBox" class="setting-box">
+        <p class="queue-note">
+          Windows SMTC tidak menyediakan daftar antrean. Masukkan <b>Spotify Client ID</b> (Redirect URI: <code>http://127.0.0.1:43821/callback</code>) untuk lihat Queue:
+        </p>
+        <input id="clientIdInput" class="font-input" type="text" placeholder="Paste Spotify Client ID..." />
+        <button id="connectQueueBtn" class="seg-btn active" style="padding:6px">Hubungkan Spotify Queue</button>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+    </div>
+
+    <!-- Settings Popover -->
+    <div id="settingsPopover" class="settings-popover hidden">
+      <div class="settings-header">
+        <span>Pengaturan Tampilan</span>
+        <button id="resetSettingsBtn" class="text-btn">Reset</button>
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Gaya Tampilan (Theme)</span>
+        </div>
+        <div class="segmented">
+          <button class="seg-btn style-btn active" data-style="spotify">Spotify</button>
+          <button class="seg-btn style-btn" data-style="apple">Apple Music</button>
+        </div>
+      </div>
+
+      <!-- Notch / Dynamic Island Section -->
+      <div class="setting-box">
+        <label class="setting-toggle">
+          <span><b>Mode Notch / Dynamic Island</b></span>
+          <input id="notchModeToggle" type="checkbox" />
+        </label>
+
+        <div class="setting-item">
+          <div class="setting-label-row">
+            <span>Bentuk</span>
+          </div>
+          <div class="segmented">
+            <button class="seg-btn shape-btn active" data-shape="notch">Notch</button>
+            <button class="seg-btn shape-btn" data-shape="island">Dynamic Island</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-label-row">
+            <span>Pemicu Membesar</span>
+          </div>
+          <div class="segmented">
+            <button class="seg-btn trigger-btn active" data-trigger="hover">Hover</button>
+            <button class="seg-btn trigger-btn" data-trigger="click">Klik</button>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-label-row">
+            <span>Posisi Notch / Widget</span>
+          </div>
+          <div class="anchor-grid">
+            <button class="seg-btn anchor-btn" data-anchor="top-left">Kiri Atas</button>
+            <button class="seg-btn anchor-btn active" data-anchor="top-center">Notch Tengah</button>
+            <button class="seg-btn anchor-btn" data-anchor="top-right">Kanan Atas</button>
+            <button class="seg-btn anchor-btn" data-anchor="bottom-left">Taskbar Kiri</button>
+            <button class="seg-btn anchor-btn" data-anchor="bottom-right">Kanan Bawah</button>
+            <button class="seg-btn anchor-btn" data-anchor="free">Bebas</button>
+          </div>
+        </div>
+
+        <label class="setting-toggle">
+          <span>Animasi Spring Overshoot (Apple)</span>
+          <input id="notchSpringToggle" type="checkbox" checked />
+        </label>
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Font Lirik</span>
+        </div>
+        <div class="anchor-grid">
+          <button class="seg-btn font-btn active" data-font="SpotifySans">Default</button>
+          <button class="seg-btn font-btn" data-font="Gotham">Gotham</button>
+          <button class="seg-btn font-btn" data-font="Segoe UI">Segoe UI</button>
+        </div>
+        <input id="customFontInput" class="font-input" type="text" placeholder="Ketik nama font di PC (mis. Gotham, Arial)" />
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Ukuran Font Lirik</span>
+          <span id="fontSizeVal" class="setting-val">22px</span>
+        </div>
+        <input id="fontSizeSlider" type="range" min="14" max="32" step="1" value="22" />
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Opacity Background</span>
+          <span id="opacityVal" class="setting-val">72%</span>
+        </div>
+        <input id="opacitySlider" type="range" min="15" max="100" step="1" value="72" />
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Efek Frosted Glass</span>
+        </div>
+        <div class="segmented">
+          <button class="seg-btn frosted-btn active" data-frosted="acrylic">Acrylic</button>
+          <button class="seg-btn frosted-btn" data-frosted="blur">Soft Blur</button>
+          <button class="seg-btn frosted-btn" data-frosted="off">Off</button>
+        </div>
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Jumlah Baris Lirik</span>
+        </div>
+        <div class="segmented">
+          <button class="seg-btn lines-btn" data-lines="1">1 Baris</button>
+          <button class="seg-btn lines-btn" data-lines="2">2 Baris</button>
+          <button class="seg-btn lines-btn" data-lines="3">3 Baris</button>
+          <button class="seg-btn lines-btn active" data-lines="all">Bebas</button>
+        </div>
+      </div>
+
+      <label class="setting-toggle">
+        <span>Auto-Scroll Sync Lirik</span>
+        <input id="autoScrollToggle" type="checkbox" checked />
+      </label>
+
+      <label class="setting-toggle">
+        <span>Pakai Outline (Border)</span>
+        <input id="outlineToggle" type="checkbox" checked />
+      </label>
+
+      <label class="setting-toggle">
+        <span>Dynamic Album Color</span>
+        <input id="dynamicColorToggle" type="checkbox" checked />
+      </label>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Kunci Warna Background</span>
+          <span id="lockedColorBadge" class="setting-val-sub">Otomatis</span>
+        </div>
+        <div class="color-swatches">
+          <button class="swatch-btn" data-color="#121212" style="background:#121212" title="Dark"></button>
+          <button class="swatch-btn" data-color="#11223b" style="background:#11223b" title="Deep Navy"></button>
+          <button class="swatch-btn" data-color="#4b1218" style="background:#4b1218" title="Crimson"></button>
+          <button class="swatch-btn" data-color="#0f2e1f" style="background:#0f2e1f" title="Forest"></button>
+          <button class="swatch-btn" data-color="#3d2f0d" style="background:#3d2f0d" title="Warm Gold"></button>
+          <button class="swatch-btn" data-color="#2c1642" style="background:#2c1642" title="Royal Purple"></button>
+          <label class="color-picker-wrap" title="Pilih warna bebas">
+            <input id="customColorPicker" type="color" value="#121212" />
+            <span>+</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setting-item">
+        <div class="setting-label-row">
+          <span>Sync Offset Lirik</span>
+          <span id="offsetVal" class="setting-val">0.0s</span>
+        </div>
+        <div class="segmented">
+          <button id="offsetMinusBtn" class="seg-btn">-0.2s</button>
+          <button id="offsetResetBtn" class="seg-btn">0.0s</button>
+          <button id="offsetPlusBtn" class="seg-btn">+0.2s</button>
+        </div>
+      </div>
+
+      <label id="appleAnimRow" class="setting-toggle hidden">
+        <span>Animasi Apple (Fade Kiri → Kanan)</span>
+        <input id="appleAnimToggle" type="checkbox" checked />
+      </label>
+
+      <label id="spotifyAnimRow" class="setting-toggle">
+        <span>Animasi Spotify (Ringan)</span>
+        <input id="spotifyAnimToggle" type="checkbox" checked />
+      </label>
+
+      <div class="shortcut-hint">
+        Shortcut: <b>Alt+Shift+L</b> Sembunyi/Muncul • <b>Alt+Shift+G</b> Ghost Mode
+      </div>
+    </div>
+
+    <!-- Compact Player Card -->
+    <section id="playerCard" class="player-card">
+      <div class="track-row">
+        <div class="cover-wrap">
+          <img id="coverImg" class="cover-img hidden" alt="Album Cover" />
+          <div id="coverPlaceholder" class="cover-placeholder">♪</div>
+        </div>
+
+        <div class="track-meta">
+          <div id="trackTitle" class="track-title">Menunggu Spotify...</div>
+          <div id="trackArtist" class="track-artist">Putar lagu di Spotify Desktop</div>
+        </div>
+
+        <div class="controls">
+          <button id="prevBtn" class="ctrl-btn" title="Sebelumnya">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+            </svg>
+          </button>
+          <button id="playPauseBtn" class="play-btn" title="Play / Pause">
+            <svg id="playIcon" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M8 5v14l11-7z"/>
+            </svg>
+            <svg id="pauseIcon" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+          </button>
+          <button id="nextBtn" class="ctrl-btn" title="Berikutnya">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress / Seek Bar -->
+      <div class="progress-row">
+        <span id="currentTime" class="time-label">0:00</span>
+        <input id="seekBar" class="seek-bar" type="range" min="0" max="1000" value="0" />
+        <span id="totalTime" class="time-label">0:00</span>
+      </div>
+    </section>
+
+    <!-- Synced Lyrics Panel -->
+    <section id="lyricsSection" class="lyrics-section">
+      <div id="lyricsStatus" class="lyrics-status hidden">Memuat lirik...</div>
+      <div id="lyricsList" class="lyrics-list">
+        <div class="lyric-empty">Lirik akan muncul otomatis saat lagu diputar.</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
