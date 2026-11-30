@@ -15,6 +15,7 @@ A lightweight, always-on-top Spotify mini player and queue/lyrics widget for Win
 > - **Spotify Premium Required:** Controlling playback and managing the Spotify queue via the Spotify Web API requires an active **Spotify Premium** account.
 > - **Spotify Developer API (Client ID) Required:** You must create your own free app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) to obtain a **Client ID** and paste it into the widget's settings.
 > - **Windows Only (SMTC):** System media controls and track metadata integration use Windows System Media Transport Controls (SMTC).
+> - **Use at Your Own Risk:** This software is provided *"as is"* without any warranty. The author is not responsible for any issues, account restrictions, or damages resulting from using this application.
 
 ### Features
 - **Compact & Always-on-Top Mini Player:** Clean, frameless desktop widget with album art, track info, progress bar, and playback controls (Play/Pause, Next, Previous).
@@ -84,6 +85,7 @@ Widget mini player Spotify yang ringan dan *always-on-top* dengan fitur queue & 
 > - **Wajib Spotify Premium:** Kontrol pemutaran lagu dan pengelolaan queue melalui Spotify Web API membutuhkan akun **Spotify Premium** yang aktif.
 > - **Wajib Akses Spotify Developer API (Client ID):** Kamu harus membuat aplikasi sendiri (gratis) di [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) untuk mendapatkan **Client ID**, lalu memasukkannya ke pengaturan widget.
 > - **Khusus Windows (SMTC):** Integrasi kontrol media sistem dan metadata lagu menggunakan Windows System Media Transport Controls (SMTC).
+> - **Gunakan dengan Risiko Sendiri:** Software ini disediakan *"apa adanya"* (*as is*) tanpa jaminan apa pun. Pembuat tidak bertanggung jawab atas masalah, pembatasan akun, atau kerugian apa pun yang timbul dari penggunaan aplikasi ini.
 
 ### Fitur
 - **Mini Player Ringkas & Always-on-Top:** Widget desktop *frameless* yang bersih dengan cover album, info lagu, progress bar, dan tombol kontrol (Play/Pause, Next, Previous).
