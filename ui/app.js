@@ -55,6 +55,7 @@ const opacitySlider = document.getElementById("opacitySlider");
 const opacityVal = document.getElementById("opacityVal");
 const frostedBtns = document.querySelectorAll(".frosted-btn");
 const linesBtns = document.querySelectorAll(".lines-btn");
+const autoStartSpotifyToggle = document.getElementById("autoStartSpotifyToggle");
 const autoScrollToggle = document.getElementById("autoScrollToggle");
 const outlineToggle = document.getElementById("outlineToggle");
 const dynamicColorToggle = document.getElementById("dynamicColorToggle");
@@ -106,6 +107,7 @@ const DEFAULT_SETTINGS = {
   opacity: 72,
   frostedMode: "acrylic",
   lyricLines: "all",
+  autoStartSpotify: false,
   autoScroll: true,
   showOutline: true,
   dynamicColor: true,
@@ -168,6 +170,9 @@ function loadSettings() {
   } catch (_) {}
   syncSettingsUI();
   applyVisualSettings();
+  if (settings.autoStartSpotify) {
+    invoke("ensure_spotify_running").catch(() => {});
+  }
   if (settings.notchMode) {
     collapseNotch(true);
   } else {
@@ -226,6 +231,7 @@ function syncSettingsUI() {
   linesBtns.forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.lines === settings.lyricLines);
   });
+  autoStartSpotifyToggle.checked = settings.autoStartSpotify;
   autoScrollToggle.checked = settings.autoScroll;
   outlineToggle.checked = settings.showOutline;
   clientIdInput.value = settings.spotifyClientId || "";
@@ -1000,6 +1006,14 @@ linesBtns.forEach((btn) => {
       }).catch(() => {});
     }
   });
+});
+
+autoStartSpotifyToggle.addEventListener("change", () => {
+  settings.autoStartSpotify = autoStartSpotifyToggle.checked;
+  saveSettings();
+  if (settings.autoStartSpotify) {
+    invoke("ensure_spotify_running").catch(() => {});
+  }
 });
 
 autoScrollToggle.addEventListener("change", () => {

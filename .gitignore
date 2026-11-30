@@ -24,3 +24,7 @@ desktop.ini
 *.log
 .vscode/
 .idea/
+
+# Commercial fonts (keep local only)
+/Spotify-Font/
+Spotify-Font.zip

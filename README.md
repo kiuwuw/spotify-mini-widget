@@ -11,15 +11,34 @@ A lightweight, always-on-top Spotify mini player and queue/lyrics widget for Win
 
 > [!IMPORTANT]
 > **Requirements & Disclaimer**
+> - **Spotify Must Be Running:** This widget is a **controller**, not a standalone audio player. You must have **Spotify Desktop** (or Spotify Web/another active Spotify Connect device) running alongside the widget—music playback still happens in Spotify, not inside the widget.
 > - **Spotify Premium Required:** Controlling playback and managing the Spotify queue via the Spotify Web API requires an active **Spotify Premium** account.
 > - **Spotify Developer API (Client ID) Required:** You must create your own free app in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) to obtain a **Client ID** and paste it into the widget's settings.
 > - **Windows Only (SMTC):** System media controls and track metadata integration use Windows System Media Transport Controls (SMTC).
 
 ### Features
-- **Compact Mini Player:** Clean, frameless desktop widget with album art, track info, and playback controls.
-- **Queue Management:** View and interact with your Spotify playback queue via the Spotify Web API.
-- **Lyrics Support:** Built-in lyrics fetching and display.
+- **Compact & Always-on-Top Mini Player:** Clean, frameless desktop widget with album art, track info, progress bar, and playback controls (Play/Pause, Next, Previous).
+- **Queue Management:** View and interact with your Spotify playback queue directly via the Spotify Web API.
+- **Synced / Built-in Lyrics:** Automatic lyrics fetching and display inside the widget.
+- **Windows SMTC Integration:** Reads media metadata and playback state directly from Windows System Media Transport Controls.
 - **OAuth PKCE Authentication:** Secure login flow using your own Spotify Client ID (no Client Secret required).
+- **Customizable UI:** Includes custom font support (`Spotify-Font/` & `PlusJakartaSans`) and clean styling in `ui/`.
+
+### Project Structure
+```text
+spotify-mini-widget/
+├── src/
+│   ├── main.rs            # Tauri entry point & commands
+│   ├── spotify_queue.rs   # Spotify Web API & OAuth PKCE flow
+│   ├── lyrics.rs          # Lyrics fetching logic
+│   └── smtc.rs            # Windows SMTC integration
+├── ui/
+│   ├── index.html         # Widget layout
+│   ├── styles.css         # Widget styling
+│   └── app.js             # Frontend logic & Tauri IPC
+├── tauri.conf.json        # Tauri window & app configuration
+└── Cargo.toml             # Rust dependencies
+```
 
 ### Setup & Usage
 
@@ -61,15 +80,18 @@ Widget mini player Spotify yang ringan dan *always-on-top* dengan fitur queue & 
 
 > [!IMPORTANT]
 > **Persyaratan & Disclaimer**
+> - **Spotify Harus Tetap Berjalan:** Widget ini berfungsi sebagai **pengontrol (controller)**, bukan pemutar audio mandiri. Kamu harus tetap menjalankan **Spotify Desktop** (atau Spotify Web / perangkat Spotify Connect aktif lainnya) bersamaan dengan widget—pemutaran lagu tetap berlangsung di aplikasi Spotify, bukan di dalam widget.
 > - **Wajib Spotify Premium:** Kontrol pemutaran lagu dan pengelolaan queue melalui Spotify Web API membutuhkan akun **Spotify Premium** yang aktif.
 > - **Wajib Akses Spotify Developer API (Client ID):** Kamu harus membuat aplikasi sendiri (gratis) di [Spotify Developer Dashboard](https://developer.spotify.com/dashboard) untuk mendapatkan **Client ID**, lalu memasukkannya ke pengaturan widget.
 > - **Khusus Windows (SMTC):** Integrasi kontrol media sistem dan metadata lagu menggunakan Windows System Media Transport Controls (SMTC).
 
 ### Fitur
-- **Mini Player Ringkas:** Widget desktop *frameless* yang bersih dengan cover album, info lagu, dan tombol kontrol.
+- **Mini Player Ringkas & Always-on-Top:** Widget desktop *frameless* yang bersih dengan cover album, info lagu, progress bar, dan tombol kontrol (Play/Pause, Next, Previous).
 - **Manajemen Queue:** Lihat dan atur antrean lagu Spotify langsung melalui Spotify Web API.
-- **Dukungan Lirik:** Pengambilan dan tampilan lirik lagu bawaan.
+- **Dukungan Lirik:** Pengambilan dan tampilan lirik lagu bawaan di dalam widget.
+- **Integrasi Windows SMTC:** Membaca metadata dan status pemutaran langsung dari Windows System Media Transport Controls.
 - **Autentikasi OAuth PKCE:** Proses login aman menggunakan Client ID Spotify milikmu sendiri (tanpa perlu Client Secret).
+- **UI Mudah Dikustomisasi:** Mendukung font kustom (`Spotify-Font/` & `PlusJakartaSans`) dan styling di folder `ui/`.
 
 ### Cara Setup & Pemakaian
 
@@ -107,3 +129,18 @@ cargo tauri build
 ## Tech Stack
 - **Backend:** Rust, Tauri v2, Reqwest, Windows SMTC
 - **Frontend:** HTML, CSS, Vanilla JavaScript
+
+---
+
+## 🤝 Contributing / Berkontribusi
+
+Contributions, issues, and feature requests are welcome! / Kontribusi, laporan bug, dan ide fitur sangat terbuka!
+
+1. **Fork** this repository (klik tombol **Fork** di pojok kanan atas).
+2. Create your feature branch: `git checkout -b feature/amazing-feature`
+3. Commit your changes: `git commit -m "Add some amazing feature"`
+4. Push to the branch: `git push origin feature/amazing-feature`
+5. Open a **Pull Request**.
+
+## 📄 License
+Distributed under the **MIT License**. See [LICENSE](LICENSE) for more information.

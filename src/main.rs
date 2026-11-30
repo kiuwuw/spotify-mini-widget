@@ -152,6 +152,49 @@ fn cubic_bezier_sample(t: f64, p1x: f64, p1y: f64, p2x: f64, p2y: f64) -> f64 {
     3.0 * inv * inv * u * p1y + 3.0 * inv * u * u * p2y + u * u * u
 }
 
+#[cfg(target_os = "windows")]
+use std::os::windows::process::CommandExt;
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
+#[tauri::command]
+async fn ensure_spotify_running() -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", "IMAGENAME eq Spotify.exe", "/NH"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|e| e.to_string())?;
+
+        let stdout = String::from_utf8_lossy(&out.stdout).to_lowercase();
+        if stdout.contains("spotify.exe") {
+            return Ok(false);
+        }
+
+        // Try standard desktop Spotify path first with --minimized
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            let exe_path = std::path::PathBuf::from(appdata)
+                .join("Spotify")
+                .join("Spotify.exe");
+            if exe_path.exists() {
+                let _ = std::process::Command::new(exe_path)
+                    .arg("--minimized")
+                    .spawn();
+                return Ok(true);
+            }
+        }
+
+        // Fallback for Microsoft Store / URI-registered Spotify
+        let _ = std::process::Command::new("rundll32.exe")
+            .args(["url.dll,FileProtocolHandler", "spotify:"])
+            .spawn();
+        return Ok(true);
+    }
+    #[cfg(not(target_os = "windows"))]
+    Ok(false)
+}
+
 #[tauri::command]
 async fn connect_spotify_queue(state: State<'_, AppState>, client_id: String) -> Result<String, String> {
     spotify_queue::start_oauth_pkce(state.http.clone(), state.spotify_auth.clone(), client_id).await
@@ -332,6 +375,7 @@ fn main() {
             set_frosted_effect,
             connect_spotify_queue,
             get_spotify_queue,
+            ensure_spotify_running,
         ])
         .setup(move |app| {
             #[cfg(target_os = "windows")]
