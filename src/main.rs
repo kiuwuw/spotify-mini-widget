@@ -161,18 +161,22 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 async fn ensure_spotify_running() -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     {
-        let out = std::process::Command::new("tasklist")
-            .args(["/FI", "IMAGENAME eq Spotify.exe", "/NH"])
+        let check = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-Command",
+                "if (Get-Process Spotify -ErrorAction SilentlyContinue) { 'RUNNING' } else { 'STOPPED' }",
+            ])
             .creation_flags(CREATE_NO_WINDOW)
             .output()
             .map_err(|e| e.to_string())?;
 
-        let stdout = String::from_utf8_lossy(&out.stdout).to_lowercase();
-        if stdout.contains("spotify.exe") {
+        let stdout = String::from_utf8_lossy(&check.stdout);
+        if stdout.contains("RUNNING") {
             return Ok(false);
         }
 
-        // Try standard desktop Spotify path first with --minimized
+        // 1. Standard desktop installer path (%APPDATA%\Spotify\Spotify.exe)
         if let Ok(appdata) = std::env::var("APPDATA") {
             let exe_path = std::path::PathBuf::from(appdata)
                 .join("Spotify")
@@ -185,9 +189,9 @@ async fn ensure_spotify_running() -> Result<bool, String> {
             }
         }
 
-        // Fallback for Microsoft Store / URI-registered Spotify
-        let _ = std::process::Command::new("rundll32.exe")
-            .args(["url.dll,FileProtocolHandler", "spotify:"])
+        // 2. Microsoft Store Spotify UWP app
+        let _ = std::process::Command::new("explorer.exe")
+            .arg(r"shell:AppsFolder\SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify")
             .spawn();
         return Ok(true);
     }
