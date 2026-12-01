@@ -21,9 +21,38 @@ const notchPlayIcon = document.getElementById("notchPlayIcon");
 const notchPauseIcon = document.getElementById("notchPauseIcon");
 const notchNextBtn = document.getElementById("notchNextBtn");
 const notchEq = document.getElementById("notchEq");
+const notchProgressFill = document.getElementById("notchProgressFill");
+
+const sleepBtn = document.getElementById("sleepBtn");
+const sleepPopover = document.getElementById("sleepPopover");
+const sleepCountdownBadge = document.getElementById("sleepCountdownBadge");
+const sleepPresetBtns = document.querySelectorAll(".sleep-preset-btn");
+const sleepCustomInput = document.getElementById("sleepCustomInput");
+const sleepStartCustomBtn = document.getElementById("sleepStartCustomBtn");
+const sleepPauseToggle = document.getElementById("sleepPauseToggle");
+const sleepCancelBtn = document.getElementById("sleepCancelBtn");
+const openShutdownAppBtn = document.getElementById("openShutdownAppBtn");
+
+const muteBtn = document.getElementById("muteBtn");
+const volOnIcon = document.getElementById("volOnIcon");
+const volMuteIcon = document.getElementById("volMuteIcon");
+const volumePopover = document.getElementById("volumePopover");
+const volumeMuteToggleBtn = document.getElementById("volumeMuteToggleBtn");
+const volumeSlider = document.getElementById("volumeSlider");
+const volumeVal = document.getElementById("volumeVal");
+const syncBtn = document.getElementById("syncBtn");
+const syncPopover = document.getElementById("syncPopover");
+const quickOffsetMinus = document.getElementById("quickOffsetMinus");
+const quickOffsetVal = document.getElementById("quickOffsetVal");
+const quickOffsetPlus = document.getElementById("quickOffsetPlus");
+const quickCenterBtn = document.getElementById("quickCenterBtn");
+
+const notchLockBtn = document.getElementById("notchLockBtn");
+const unlockIcon = document.getElementById("unlockIcon");
+const lockIcon = document.getElementById("lockIcon");
 
 const queueBtn = document.getElementById("queueBtn");
-const queuePopover = document.getElementById("queuePopover");
+const queuePanel = document.getElementById("queuePanel");
 const queueAuthBox = document.getElementById("queueAuthBox");
 const clientIdInput = document.getElementById("clientIdInput");
 const connectQueueBtn = document.getElementById("connectQueueBtn");
@@ -36,10 +65,11 @@ const lyricsOnlyBtn = document.getElementById("lyricsOnlyBtn");
 const pinBtn = document.getElementById("pinBtn");
 const lyricsToggleBtn = document.getElementById("lyricsToggleBtn");
 const settingsBtn = document.getElementById("settingsBtn");
-const settingsPopover = document.getElementById("settingsPopover");
+const settingsPanel = document.getElementById("settingsPanel");
 const resetSettingsBtn = document.getElementById("resetSettingsBtn");
 const closeBtn = document.getElementById("closeBtn");
 
+const langBtns = document.querySelectorAll(".lang-btn");
 const styleBtns = document.querySelectorAll(".style-btn");
 const notchModeToggle = document.getElementById("notchModeToggle");
 const shapeBtns = document.querySelectorAll(".shape-btn");
@@ -96,6 +126,7 @@ const SETTINGS_KEY = "spotify_widget_settings_v4";
 const BOUNDS_KEY = "spotify_widget_bounds_v1";
 
 const DEFAULT_SETTINGS = {
+  lang: "id",
   style: "spotify",
   notchMode: false,
   islandShape: "notch",
@@ -120,6 +151,132 @@ const DEFAULT_SETTINGS = {
 };
 
 let settings = { ...DEFAULT_SETTINGS };
+let isQueueOpen = false;
+let isSettingsOpen = false;
+let isSpotifyMuted = false;
+
+const I18N = {
+  id: {
+    focusBtn: "Fokus",
+    queueTitle: "Antrean Berikutnya",
+    refreshBtn: "Refresh",
+    queueAuthNote: 'Masukkan <b>Spotify Client ID</b> (Redirect URI: <code>http://127.0.0.1:43821/callback</code>) untuk lihat Queue:',
+    connectQueueBtn: "Hubungkan Spotify Queue",
+    settingsTitle: "Pengaturan Tampilan",
+    resetBtn: "Reset",
+    languageLabel: "Bahasa / Language",
+    themeLabel: "Gaya Tampilan (Theme)",
+    notchModeLabel: "Mode Notch / Dynamic Island",
+    shapeLabel: "Bentuk",
+    triggerLabel: "Pemicu Membesar",
+    triggerHover: "Hover",
+    triggerClick: "Klik",
+    positionLabel: "Posisi Notch / Widget",
+    posTopLeft: "Kiri Atas",
+    posTopCenter: "Notch Tengah",
+    posTopRight: "Kanan Atas",
+    posBotLeft: "Taskbar Kiri",
+    posBotRight: "Kanan Bawah",
+    posFree: "Bebas",
+    springLabel: "Animasi Spring Overshoot (Apple)",
+    fontLabel: "Font Lirik",
+    fontSizeLabel: "Ukuran Font Lirik",
+    opacityLabel: "Opacity Background",
+    frostedLabel: "Efek Frosted Glass",
+    linesLabel: "Jumlah Baris Lirik",
+    line1: "1 Baris",
+    line2: "2 Baris",
+    line3: "3 Baris",
+    lineAll: "Bebas",
+    autoStartLabel: "Auto-Start Spotify di Background",
+    autoScrollLabel: "Auto-Scroll Sync Lirik",
+    outlineLabel: "Pakai Outline (Border)",
+    dynamicColorLabel: "Dynamic Album Color",
+    lockColorLabel: "Kunci Warna Background",
+    offsetLabel: "Sync Offset Lirik",
+    appleAnimLabel: "Animasi Apple (Fade Kiri → Kanan)",
+    spotifyAnimLabel: "Animasi Spotify (Ringan)",
+    shortcutHint: "Shortcut: <b>Alt+Shift+L</b> Sembunyi/Muncul • <b>Alt+Shift+G</b> Ghost • <b>Alt+Shift+M</b> Mute",
+    customFontPlaceholder: "Ketik nama font di PC (mis. Gotham, Arial)",
+    autoColor: "Otomatis",
+    sleepTitle: "Sleep & Shutdown",
+    sleepStartBtn: "Mulai",
+    sleepPauseSpotify: "Pause Spotify sebelum mati",
+    sleepCancelBtn: "Batal",
+    openShutdownApp: "Buka Shutdown Timer",
+    sleepCustomPlaceholder: "Detik (mis. 120)",
+  },
+  en: {
+    focusBtn: "Center",
+    queueTitle: "Up Next Queue",
+    refreshBtn: "Refresh",
+    queueAuthNote: 'Enter your <b>Spotify Client ID</b> (Redirect URI: <code>http://127.0.0.1:43821/callback</code>) to view Queue:',
+    connectQueueBtn: "Connect Spotify Queue",
+    settingsTitle: "Appearance Settings",
+    resetBtn: "Reset",
+    languageLabel: "Language / Bahasa",
+    themeLabel: "Appearance Theme",
+    notchModeLabel: "Notch / Dynamic Island Mode",
+    shapeLabel: "Shape",
+    triggerLabel: "Expand Trigger",
+    triggerHover: "Hover",
+    triggerClick: "Click",
+    positionLabel: "Notch / Widget Position",
+    posTopLeft: "Top Left",
+    posTopCenter: "Top Center",
+    posTopRight: "Top Right",
+    posBotLeft: "Bottom Left",
+    posBotRight: "Bottom Right",
+    posFree: "Free",
+    springLabel: "Spring Overshoot Animation (Apple)",
+    fontLabel: "Lyric Font",
+    fontSizeLabel: "Lyric Font Size",
+    opacityLabel: "Background Opacity",
+    frostedLabel: "Frosted Glass Effect",
+    linesLabel: "Visible Lyric Lines",
+    line1: "1 Line",
+    line2: "2 Lines",
+    line3: "3 Lines",
+    lineAll: "Auto",
+    autoStartLabel: "Auto-Start Spotify in Background",
+    autoScrollLabel: "Auto-Scroll Synced Lyrics",
+    outlineLabel: "Show Window Outline",
+    dynamicColorLabel: "Dynamic Album Color",
+    lockColorLabel: "Lock Background Color",
+    offsetLabel: "Lyric Sync Offset",
+    appleAnimLabel: "Apple Animation (Left → Right Sweep)",
+    spotifyAnimLabel: "Spotify Animation (Subtle)",
+    shortcutHint: "Shortcuts: <b>Alt+Shift+L</b> Show/Hide • <b>Alt+Shift+G</b> Ghost • <b>Alt+Shift+M</b> Mute",
+    customFontPlaceholder: "Type installed PC font (e.g. Gotham, Arial)",
+    autoColor: "Automatic",
+    sleepTitle: "Sleep & Shutdown",
+    sleepStartBtn: "Start",
+    sleepPauseSpotify: "Pause Spotify before shutdown",
+    sleepCancelBtn: "Cancel",
+    openShutdownApp: "Open Shutdown Timer",
+    sleepCustomPlaceholder: "Seconds (e.g. 120)",
+  },
+};
+
+function applyLanguage() {
+  const dict = I18N[settings.lang] || I18N.id;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    const key = el.dataset.i18n;
+    if (dict[key] !== undefined) {
+      if (key === "queueAuthNote" || key === "shortcutHint") {
+        el.innerHTML = dict[key];
+      } else {
+        el.textContent = dict[key];
+      }
+    }
+  });
+  if (customFontInput) customFontInput.placeholder = dict.customFontPlaceholder;
+  if (sleepCustomInput) sleepCustomInput.placeholder = dict.sleepCustomPlaceholder;
+  if (settings.dynamicColor && lockedColorBadge) {
+    lockedColorBadge.textContent = dict.autoColor;
+  }
+  langBtns.forEach((b) => b.classList.toggle("active", b.dataset.lang === settings.lang));
+}
 let albumTint = { r: 18, g: 18, b: 18 };
 let meshColors = {
   c1: "rgba(29, 185, 84, 0.35)",
@@ -146,6 +303,7 @@ let isCompact = false;
 let isGhost = false;
 let isNotchExpanded = false;
 let isNotchSideways = false;
+let isNotchLocked = false;
 let notchCollapseTimer = null;
 
 let currentLyrics = { synced: false, lines: [], plainLines: [] };
@@ -210,6 +368,7 @@ async function saveWindowBounds() {
 }
 
 function syncSettingsUI() {
+  applyLanguage();
   styleBtns.forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.style === settings.style);
   });
@@ -256,7 +415,9 @@ function syncSettingsUI() {
   });
 
   const offsetSec = (settings.lyricOffsetMs / 1000).toFixed(1);
-  offsetVal.textContent = `${settings.lyricOffsetMs > 0 ? "+" : ""}${offsetSec}s`;
+  const offsetText = `${settings.lyricOffsetMs > 0 ? "+" : ""}${offsetSec}s`;
+  offsetVal.textContent = offsetText;
+  quickOffsetVal.textContent = offsetText;
 
   appleAnimToggle.checked = settings.appleAnim;
   spotifyAnimToggle.checked = settings.spotifyAnim;
@@ -275,6 +436,7 @@ function syncSettingsUI() {
 async function applyVisualSettings() {
   const root = document.documentElement.style;
   widgetEl.dataset.style = settings.style;
+  widgetEl.dataset.frosted = settings.frostedMode;
   widgetEl.dataset.anchor = settings.notchAnchor;
   widgetEl.dataset.shape = settings.islandShape;
   widgetEl.dataset.appleAnim = String(settings.appleAnim);
@@ -306,8 +468,17 @@ async function applyVisualSettings() {
   const alphaFloat = settings.opacity / 100;
   const cssAlpha = settings.frostedMode === "off"
     ? alphaFloat
+    : settings.frostedMode === "webgl"
+    ? Math.max(0.08, alphaFloat * 0.25)
     : Math.max(0.12, alphaFloat * 0.72);
   root.setProperty("--bg-opacity", cssAlpha.toFixed(2));
+
+  if (window.WebGLGlass) {
+    window.WebGLGlass.setEnabled(settings.frostedMode === "webgl");
+    window.WebGLGlass.setColors(tint);
+    window.WebGLGlass.setAlpha(alphaFloat);
+    window.WebGLGlass.setPillMode(settings.notchMode && !isNotchExpanded);
+  }
 
   const dwmAlpha = Math.round(Math.min(240, Math.max(25, alphaFloat * 200)));
   await invoke("set_frosted_effect", {
@@ -320,11 +491,26 @@ async function applyVisualSettings() {
 }
 
 // Notch / Dynamic Island Transitions (3-stage: Idle Pill -> Hover Sideways -> Click Full)
+function updateNotchLockUI() {
+  notchLockBtn.classList.toggle("hidden", !(settings.notchMode && isNotchExpanded));
+  notchLockBtn.classList.toggle("locked", isNotchLocked);
+  unlockIcon.classList.toggle("hidden", isNotchLocked);
+  lockIcon.classList.toggle("hidden", !isNotchLocked);
+}
+
 async function collapseNotch(immediate = false) {
   if (!settings.notchMode) return;
   clearTimeout(notchCollapseTimer);
   isNotchExpanded = false;
   isNotchSideways = false;
+  isNotchLocked = false;
+  isQueueOpen = false;
+  isSettingsOpen = false;
+  queuePanel.classList.add("hidden");
+  queueBtn.classList.remove("active");
+  settingsPanel.classList.add("hidden");
+  settingsBtn.classList.remove("active");
+  updateNotchLockUI();
   widgetEl.classList.remove("notch-spring-expand", "notch-smooth-expand");
   widgetEl.classList.add("notch-collapsed");
   notchPill.classList.remove("hidden");
@@ -332,6 +518,10 @@ async function collapseNotch(immediate = false) {
   notchEq.classList.remove("hidden");
 
   const pillW = settings.notchAnchor === "bottom-left" ? 285 : 265;
+  if (window.WebGLGlass) {
+    window.WebGLGlass.setPillMode(true);
+    window.WebGLGlass.boost(800);
+  }
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
     width: pillW,
@@ -349,6 +539,11 @@ async function expandNotchSideways() {
   isNotchSideways = true;
   notchControls.classList.remove("hidden");
   notchEq.classList.add("hidden");
+  triggerImpactFlash();
+  if (window.WebGLGlass) {
+    window.WebGLGlass.setPillMode(true);
+    window.WebGLGlass.boost(800);
+  }
 
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
@@ -359,6 +554,10 @@ async function expandNotchSideways() {
     spring: settings.notchSpring,
     islandShape: settings.islandShape,
   }).catch(() => {});
+}
+
+function getTargetExpandedWidth() {
+  return isQueueOpen || isSettingsOpen ? 660 : 400;
 }
 
 function getTargetExpandedHeight() {
@@ -373,12 +572,18 @@ async function expandNotch() {
   clearTimeout(notchCollapseTimer);
   isNotchExpanded = true;
   isNotchSideways = false;
+  updateNotchLockUI();
   widgetEl.classList.remove("notch-collapsed");
   notchPill.classList.add("hidden");
+  triggerImpactFlash();
+  if (window.WebGLGlass) {
+    window.WebGLGlass.setPillMode(false);
+    window.WebGLGlass.boost(800);
+  }
 
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
-    width: 400,
+    width: getTargetExpandedWidth(),
     height: getTargetExpandedHeight(),
     isExpanded: true,
     animate: true,
@@ -389,7 +594,15 @@ async function expandNotch() {
 
 function scheduleNotchCollapse() {
   if (!settings.notchMode) return;
-  if (!settingsPopover.classList.contains("hidden") || !queuePopover.classList.contains("hidden")) return;
+  if (isNotchExpanded && isNotchLocked) return;
+  if (
+    isSettingsOpen ||
+    !syncPopover.classList.contains("hidden") ||
+    !volumePopover.classList.contains("hidden") ||
+    !sleepPopover.classList.contains("hidden")
+  ) {
+    return;
+  }
   clearTimeout(notchCollapseTimer);
   const delay = isNotchExpanded ? 5000 : 380;
   notchCollapseTimer = setTimeout(() => {
@@ -468,6 +681,7 @@ function formatTime(ms) {
 }
 
 function updatePlayPauseUI(playing) {
+  widgetEl.dataset.playing = String(Boolean(playing));
   notchEq.classList.toggle("playing", playing);
   if (playing) {
     playIcon.classList.add("hidden");
@@ -644,7 +858,28 @@ listen("player-state", async (event) => {
     lastTrackKey = trackKey;
     extractDominantTint(next.thumbnailDataUrl);
     loadLyricsForTrack(next);
+    if (isQueueOpen) {
+      loadQueue();
+    }
   }
+});
+
+function updateMuteUI(muted) {
+  isSpotifyMuted = Boolean(muted);
+  muteBtn.classList.toggle("active", isSpotifyMuted);
+  volOnIcon.classList.toggle("hidden", isSpotifyMuted);
+  volMuteIcon.classList.toggle("hidden", !isSpotifyMuted);
+  if (volumeMuteToggleBtn) {
+    volumeMuteToggleBtn.classList.toggle("active", isSpotifyMuted);
+    volumeMuteToggleBtn.textContent = isSpotifyMuted ? "Unmute" : "Mute";
+  }
+  muteBtn.title = isSpotifyMuted
+    ? "Volume / Unmute Spotify (Alt+Shift+M)"
+    : "Volume / Mute Spotify (Alt+Shift+M)";
+}
+
+listen("spotify-mute-changed", (event) => {
+  updateMuteUI(event.payload);
 });
 
 listen("ghost-mode-changed", (event) => {
@@ -652,7 +887,8 @@ listen("ghost-mode-changed", (event) => {
   ghostBtn.classList.toggle("active", isGhost);
   ghostBanner.classList.toggle("hidden", !isGhost);
   if (isGhost) {
-    settingsPopover.classList.add("hidden");
+    isSettingsOpen = false;
+    settingsPanel.classList.add("hidden");
     settingsBtn.classList.remove("active");
   }
 });
@@ -668,6 +904,9 @@ setInterval(() => {
     totalTimeEl.textContent = formatTime(durationMs);
     const ratio = durationMs > 0 ? Math.min(1, Math.max(0, posMs / durationMs)) : 0;
     seekBar.value = Math.round(ratio * 1000);
+    if (notchProgressFill) {
+      notchProgressFill.style.width = `${(ratio * 100).toFixed(2)}%`;
+    }
   }
 
   updateActiveLyric(posMs);
@@ -679,7 +918,24 @@ setInterval(() => {
   }
 }, 2000);
 
+function triggerImpactFlash() {
+  widgetEl.classList.remove("impact-flash");
+  void widgetEl.offsetWidth;
+  widgetEl.classList.add("impact-flash");
+}
+
 // Notch Hover (sideways controls) & Click (open full) Events
+widgetEl.addEventListener("mouseenter", () => {
+  clearTimeout(notchCollapseTimer);
+  if (window.WebGLGlass && settings.frostedMode === "webgl") {
+    window.WebGLGlass.boost(500);
+  }
+});
+
+widgetEl.addEventListener("mouseleave", () => {
+  scheduleNotchCollapse();
+});
+
 notchPill.addEventListener("mouseenter", () => {
   if (settings.notchMode && settings.notchTrigger === "hover" && !isNotchExpanded) {
     expandNotchSideways();
@@ -687,8 +943,10 @@ notchPill.addEventListener("mouseenter", () => {
   clearTimeout(notchCollapseTimer);
 });
 
-widgetEl.addEventListener("mouseleave", () => {
-  scheduleNotchCollapse();
+appWindow.onFocusChanged(({ payload: focused }) => {
+  if (!focused && settings.notchMode && isNotchExpanded && !isNotchLocked) {
+    collapseNotch();
+  }
 });
 
 notchPill.addEventListener("click", () => {
@@ -797,34 +1055,278 @@ lyricsToggleBtn.addEventListener("click", async () => {
   await invoke("set_window_compact", { compact: isCompact });
 });
 
-settingsBtn.addEventListener("click", (e) => {
+let sleepRemainingSecs = 0;
+let sleepTimerInterval = null;
+let sleepPausedOnce = false;
+
+function formatSleepCountdown(secs) {
+  if (secs <= 0) return "Off";
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  if (h > 0) {
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function updateSleepUI() {
+  const active = sleepRemainingSecs > 0;
+  sleepBtn.classList.toggle("active", active);
+  const label = formatSleepCountdown(sleepRemainingSecs);
+  sleepCountdownBadge.textContent = label;
+  sleepBtn.title = active
+    ? `Sleep & Shutdown (${label})`
+    : "Sleep & Shutdown Timer";
+}
+
+async function startSleepShutdown(seconds) {
+  const secs = Math.max(5, Math.round(seconds));
+  try {
+    await invoke("schedule_sleep_shutdown", { seconds: secs });
+    sleepRemainingSecs = secs;
+    sleepPausedOnce = false;
+    updateSleepUI();
+    clearInterval(sleepTimerInterval);
+    sleepTimerInterval = setInterval(async () => {
+      sleepRemainingSecs = Math.max(0, sleepRemainingSecs - 1);
+      updateSleepUI();
+      if (sleepRemainingSecs <= 3 && sleepPauseToggle.checked && !sleepPausedOnce) {
+        sleepPausedOnce = true;
+        await invoke("control_playback", { action: "pause", positionMs: null }).catch(() => {});
+      }
+      if (sleepRemainingSecs <= 0) {
+        clearInterval(sleepTimerInterval);
+        sleepTimerInterval = null;
+      }
+    }, 1000);
+  } catch (err) {
+    console.warn("Sleep shutdown error:", err);
+  }
+}
+
+sleepBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  queuePopover.classList.add("hidden");
-  queueBtn.classList.remove("active");
-  const open = settingsPopover.classList.toggle("hidden");
-  settingsBtn.classList.toggle("active", !open);
+  volumePopover.classList.add("hidden");
+  syncPopover.classList.add("hidden");
+  sleepPopover.classList.toggle("hidden");
 });
 
-queueBtn.addEventListener("click", (e) => {
+sleepPresetBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const secs = parseInt(btn.dataset.secs, 10);
+    if (secs >= 5) startSleepShutdown(secs);
+  });
+});
+
+sleepStartCustomBtn.addEventListener("click", () => {
+  const secs = parseInt(sleepCustomInput.value, 10);
+  if (!isNaN(secs) && secs >= 5) {
+    startSleepShutdown(secs);
+  }
+});
+
+sleepCancelBtn.addEventListener("click", async () => {
+  clearInterval(sleepTimerInterval);
+  sleepTimerInterval = null;
+  sleepRemainingSecs = 0;
+  updateSleepUI();
+  await invoke("cancel_sleep_shutdown").catch(() => {});
+});
+
+openShutdownAppBtn.addEventListener("click", async () => {
+  await invoke("open_shutdown_timer_app").catch((err) => {
+    console.warn("Open shutdown-timer error:", err);
+  });
+  sleepPopover.classList.add("hidden");
+});
+
+muteBtn.addEventListener("click", async (e) => {
   e.stopPropagation();
-  settingsPopover.classList.add("hidden");
-  settingsBtn.classList.remove("active");
-  const isNowHidden = queuePopover.classList.toggle("hidden");
-  queueBtn.classList.toggle("active", !isNowHidden);
+  sleepPopover.classList.add("hidden");
+  syncPopover.classList.add("hidden");
+  const isNowHidden = volumePopover.classList.toggle("hidden");
   if (!isNowHidden) {
+    try {
+      const [vol, muted] = await invoke("get_spotify_volume");
+      volumeSlider.value = vol;
+      volumeVal.textContent = `${vol}%`;
+      updateMuteUI(muted);
+    } catch (_) {}
+  }
+});
+
+volumeMuteToggleBtn.addEventListener("click", async () => {
+  try {
+    const muted = await invoke("toggle_spotify_mute");
+    updateMuteUI(muted);
+  } catch (err) {
+    console.warn("Mute error:", err);
+  }
+});
+
+volumeSlider.addEventListener("input", async () => {
+  const val = parseInt(volumeSlider.value, 10);
+  volumeVal.textContent = `${val}%`;
+  try {
+    await invoke("set_spotify_volume", { volume: val });
+    if (val > 0 && isSpotifyMuted) {
+      updateMuteUI(false);
+    }
+  } catch (_) {}
+});
+
+settingsBtn.addEventListener("click", async (e) => {
+  e.stopPropagation();
+  syncPopover.classList.add("hidden");
+  isQueueOpen = false;
+  queuePanel.classList.add("hidden");
+  queueBtn.classList.remove("active");
+
+  isSettingsOpen = !isSettingsOpen;
+  settingsPanel.classList.toggle("hidden", !isSettingsOpen);
+  settingsBtn.classList.toggle("active", isSettingsOpen);
+
+  if (isSettingsOpen) {
+    clearTimeout(notchCollapseTimer);
+    if (isCompact) {
+      isCompact = false;
+      lyricsToggleBtn.classList.add("active");
+      lyricsSection.classList.remove("hidden");
+    }
+    if (settings.notchMode && !isNotchExpanded) {
+      await expandNotch();
+    } else {
+      await invoke("set_notch_layout", {
+        anchor: settings.notchAnchor,
+        width: getTargetExpandedWidth(),
+        height: getTargetExpandedHeight(),
+        isExpanded: true,
+        animate: true,
+        spring: settings.notchSpring,
+        islandShape: settings.islandShape,
+      }).catch(() => {});
+    }
+  } else {
+    if (!settings.notchMode || isNotchExpanded) {
+      await invoke("set_notch_layout", {
+        anchor: settings.notchAnchor,
+        width: getTargetExpandedWidth(),
+        height: getTargetExpandedHeight(),
+        isExpanded: true,
+        animate: true,
+        spring: settings.notchSpring,
+        islandShape: settings.islandShape,
+      }).catch(() => {});
+    }
+  }
+});
+
+syncBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  sleepPopover.classList.add("hidden");
+  volumePopover.classList.add("hidden");
+  syncPopover.classList.toggle("hidden");
+});
+
+quickOffsetMinus.addEventListener("click", () => {
+  settings.lyricOffsetMs = Math.max(-5000, settings.lyricOffsetMs - 200);
+  syncSettingsUI();
+  saveSettings();
+});
+
+quickOffsetVal.addEventListener("click", () => {
+  settings.lyricOffsetMs = 0;
+  syncSettingsUI();
+  saveSettings();
+});
+
+quickOffsetPlus.addEventListener("click", () => {
+  settings.lyricOffsetMs = Math.min(5000, settings.lyricOffsetMs + 200);
+  syncSettingsUI();
+  saveSettings();
+});
+
+quickCenterBtn.addEventListener("click", () => {
+  const activeEl = lyricsList.querySelector(".lyric-line.active");
+  if (activeEl) {
+    activeEl.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  syncPopover.classList.add("hidden");
+});
+
+notchLockBtn.addEventListener("click", () => {
+  isNotchLocked = !isNotchLocked;
+  updateNotchLockUI();
+  if (isNotchLocked) {
+    clearTimeout(notchCollapseTimer);
+  }
+});
+
+queueBtn.addEventListener("click", async (e) => {
+  e.stopPropagation();
+  isSettingsOpen = false;
+  settingsPanel.classList.add("hidden");
+  settingsBtn.classList.remove("active");
+  syncPopover.classList.add("hidden");
+
+  isQueueOpen = !isQueueOpen;
+  queuePanel.classList.toggle("hidden", !isQueueOpen);
+  queueBtn.classList.toggle("active", isQueueOpen);
+
+  if (isQueueOpen) {
+    if (isCompact) {
+      isCompact = false;
+      lyricsToggleBtn.classList.add("active");
+      lyricsSection.classList.remove("hidden");
+    }
+    if (settings.notchMode && !isNotchExpanded) {
+      await expandNotch();
+    } else {
+      await invoke("set_notch_layout", {
+        anchor: settings.notchAnchor,
+        width: getTargetExpandedWidth(),
+        height: getTargetExpandedHeight(),
+        isExpanded: true,
+        animate: true,
+        spring: settings.notchSpring,
+        islandShape: settings.islandShape,
+      }).catch(() => {});
+    }
     loadQueue();
+  } else {
+    if (!settings.notchMode || isNotchExpanded) {
+      await invoke("set_notch_layout", {
+        anchor: settings.notchAnchor,
+        width: getTargetExpandedWidth(),
+        height: getTargetExpandedHeight(),
+        isExpanded: true,
+        animate: true,
+        spring: settings.notchSpring,
+        islandShape: settings.islandShape,
+      }).catch(() => {});
+    }
   }
 });
 
 document.addEventListener("click", (e) => {
-  if (!settingsPopover.contains(e.target) && !settingsBtn.contains(e.target)) {
-    settingsPopover.classList.add("hidden");
-    settingsBtn.classList.remove("active");
+  if (!syncPopover.contains(e.target) && !syncBtn.contains(e.target)) {
+    syncPopover.classList.add("hidden");
   }
-  if (!queuePopover.contains(e.target) && !queueBtn.contains(e.target)) {
-    queuePopover.classList.add("hidden");
-    queueBtn.classList.remove("active");
+  if (!volumePopover.contains(e.target) && !muteBtn.contains(e.target)) {
+    volumePopover.classList.add("hidden");
   }
+  if (!sleepPopover.contains(e.target) && !sleepBtn.contains(e.target)) {
+    sleepPopover.classList.add("hidden");
+  }
+});
+
+langBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    settings.lang = btn.dataset.lang;
+    syncSettingsUI();
+    saveSettings();
+  });
 });
 
 async function loadQueue() {
@@ -997,7 +1499,7 @@ linesBtns.forEach((btn) => {
     if (!isCompact && (!settings.notchMode || isNotchExpanded)) {
       await invoke("set_notch_layout", {
         anchor: settings.notchAnchor,
-        width: 400,
+        width: getTargetExpandedWidth(),
         height: getTargetExpandedHeight(),
         isExpanded: true,
         animate: true,
@@ -1097,3 +1599,4 @@ closeBtn.addEventListener("click", async () => {
 });
 
 loadSettings();
+invoke("get_spotify_mute").then(updateMuteUI).catch(() => {});

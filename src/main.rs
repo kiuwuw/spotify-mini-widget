@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
+mod glass_capture;
 mod lyrics;
 mod smtc;
 mod spotify_queue;
@@ -11,6 +13,8 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State};
 use tokio::sync::Mutex;
 
@@ -335,6 +339,9 @@ async fn set_frosted_effect(
     {
         let _ = clear_acrylic(&window);
         let _ = clear_blur(&window);
+        if let Ok(hwnd_raw) = window.hwnd() {
+            glass_capture::set_exclude_from_capture(hwnd_raw.0 as isize, mode == "webgl");
+        }
         match mode.as_str() {
             "acrylic" => {
                 apply_acrylic(&window, Some((r, g, b, alpha))).map_err(|e| e.to_string())?;
@@ -342,10 +349,121 @@ async fn set_frosted_effect(
             "blur" => {
                 apply_blur(&window, Some((r, g, b, alpha))).map_err(|e| e.to_string())?;
             }
+            "webgl" => {
+                // Keep window truly transparent so WebGL refracts the real captured background
+            }
             _ => {}
         }
     }
     Ok(())
+}
+
+#[tauri::command]
+async fn capture_behind_widget(
+    window: tauri::Window,
+    max_dim: Option<i32>,
+) -> Result<tauri::ipc::Response, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let hwnd_raw = window.hwnd().map_err(|e| e.to_string())?;
+        let dim = max_dim.unwrap_or(512).clamp(128, 800);
+        let data = glass_capture::capture_behind(hwnd_raw.0 as isize, dim)?;
+        Ok(tauri::ipc::Response::new(data))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (window, max_dim);
+        Err("Only supported on Windows".to_string())
+    }
+}
+
+#[tauri::command]
+async fn get_spotify_mute() -> Result<bool, String> {
+    audio::get_spotify_muted()
+}
+
+#[tauri::command]
+async fn toggle_spotify_mute() -> Result<bool, String> {
+    audio::toggle_spotify_muted()
+}
+
+#[tauri::command]
+async fn get_spotify_volume() -> Result<(u8, bool), String> {
+    audio::get_spotify_volume()
+}
+
+#[tauri::command]
+async fn set_spotify_volume(volume: u8) -> Result<u8, String> {
+    audio::set_spotify_volume(volume)
+}
+
+#[cfg(target_os = "windows")]
+fn run_hidden_shutdown(args: &[&str]) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let output = std::process::Command::new("shutdown")
+        .args(args)
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("Gagal menjalankan shutdown.exe: {e}"))?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        Err(if stderr.is_empty() {
+            format!("Exit code: {:?}", output.status.code())
+        } else {
+            stderr
+        })
+    }
+}
+
+#[tauri::command]
+async fn schedule_sleep_shutdown(seconds: u64) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let clamped = seconds.max(5);
+        let _ = run_hidden_shutdown(&["/a"]);
+        let sec_str = clamped.to_string();
+        run_hidden_shutdown(&["/s", "/t", &sec_str])
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = seconds;
+        Err("Shutdown timer hanya tersedia di Windows".to_string())
+    }
+}
+
+#[tauri::command]
+async fn cancel_sleep_shutdown() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = run_hidden_shutdown(&["/a"]);
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(())
+    }
+}
+
+#[tauri::command]
+async fn open_shutdown_timer_app() -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let exe_path = r"d:\Projekan Ai\shutdown-timer\target\release\shutdown-timer.exe";
+        if !std::path::Path::new(exe_path).exists() {
+            return Err("shutdown-timer.exe tidak ditemukan".to_string());
+        }
+        std::process::Command::new(exe_path)
+            .spawn()
+            .map_err(|e| format!("Gagal membuka shutdown-timer.exe: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("Hanya tersedia di Windows".to_string())
+    }
 }
 
 fn main() {
@@ -377,9 +495,17 @@ fn main() {
             get_window_bounds,
             set_notch_layout,
             set_frosted_effect,
+            capture_behind_widget,
             connect_spotify_queue,
             get_spotify_queue,
             ensure_spotify_running,
+            get_spotify_mute,
+            toggle_spotify_mute,
+            get_spotify_volume,
+            set_spotify_volume,
+            schedule_sleep_shutdown,
+            cancel_sleep_shutdown,
+            open_shutdown_timer_app,
         ])
         .setup(move |app| {
             #[cfg(target_os = "windows")]
@@ -397,6 +523,64 @@ fn main() {
                     }
                 }
             }
+
+            // Lightweight Windows System Tray Icon (Show/Hide, Mute Spotify, Quit)
+            let show_item = MenuItem::with_id(app, "show_hide", "Show / Hide Widget", true, None::<&str>)?;
+            let mute_item = MenuItem::with_id(app, "mute_spotify", "Mute / Unmute Spotify (Alt+Shift+M)", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let tray_menu = Menu::with_items(app, &[&show_item, &mute_item, &quit_item])?;
+
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&tray_menu)
+                .tooltip("Spotify Mini Widget")
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "show_hide" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            let visible = win.is_visible().unwrap_or(true);
+                            if visible {
+                                let _ = win.hide();
+                            } else {
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                            }
+                        }
+                    }
+                    "mute_spotify" => {
+                        if let Ok(muted) = audio::toggle_spotify_muted() {
+                            if let Some(win) = app.get_webview_window("main") {
+                                let _ = win.emit("spotify-mute-changed", muted);
+                            }
+                        }
+                    }
+                    "quit" => {
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app = tray.app_handle();
+                        if let Some(win) = app.get_webview_window("main") {
+                            let visible = win.is_visible().unwrap_or(true);
+                            if visible {
+                                let _ = win.hide();
+                            } else {
+                                let _ = win.show();
+                                let _ = win.set_focus();
+                            }
+                        }
+                    }
+                });
+            if let Some(icon) = app.default_window_icon().cloned() {
+                tray_builder = tray_builder.icon(icon);
+            }
+            let _tray = tray_builder.build(app)?;
 
             // SMTC background polling thread
             let handle = app.handle().clone();
@@ -416,6 +600,7 @@ fn main() {
             // Windows Global Hotkeys thread:
             // Alt+Shift+L -> Toggle Show/Hide widget
             // Alt+Shift+G -> Toggle Ghost Mode (Click-Through)
+            // Alt+Shift+M -> Toggle Mute/Unmute Spotify
             #[cfg(target_os = "windows")]
             {
                 let hk_handle = app.handle().clone();
@@ -423,9 +608,11 @@ fn main() {
                 std::thread::spawn(move || unsafe {
                     const HK_TOGGLE_VISIBLE: i32 = 1;
                     const HK_TOGGLE_GHOST: i32 = 2;
+                    const HK_TOGGLE_MUTE: i32 = 3;
                     let mods = MOD_ALT | MOD_SHIFT | MOD_NOREPEAT;
                     let _ = RegisterHotKey(HWND::default(), HK_TOGGLE_VISIBLE, mods, b'L' as u32);
                     let _ = RegisterHotKey(HWND::default(), HK_TOGGLE_GHOST, mods, b'G' as u32);
+                    let _ = RegisterHotKey(HWND::default(), HK_TOGGLE_MUTE, mods, b'M' as u32);
 
                     let mut msg = MSG::default();
                     while GetMessageW(&mut msg, HWND::default(), 0, 0).as_bool() {
@@ -445,6 +632,11 @@ fn main() {
                                         hk_ghost.store(next, Ordering::Relaxed);
                                         let _ = win.set_ignore_cursor_events(next);
                                         let _ = win.emit("ghost-mode-changed", next);
+                                    }
+                                    HK_TOGGLE_MUTE => {
+                                        if let Ok(muted) = audio::toggle_spotify_muted() {
+                                            let _ = win.emit("spotify-mute-changed", muted);
+                                        }
                                     }
                                     _ => {}
                                 }
