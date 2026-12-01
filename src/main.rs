@@ -411,8 +411,8 @@ async fn set_notch_layout(
         return Ok(());
     }
 
-    let steps = 10;
-    let step_delay = Duration::from_millis(12);
+    let steps = 12;
+    let step_delay = Duration::from_millis(11);
     #[cfg(target_os = "windows")]
     let hwnd_raw_opt = window.hwnd().ok().map(|h| h.0 as isize);
 

@@ -654,7 +654,7 @@ async function collapseNotch(immediate = false) {
   settingsPanel.classList.add("hidden");
   settingsBtn.classList.remove("active");
   updateNotchLockUI();
-  widgetEl.classList.remove("notch-spring-expand", "notch-smooth-expand");
+  widgetEl.classList.remove("notch-spring-expand", "notch-smooth-expand", "notch-resizing", "notch-content-reveal");
   widgetEl.classList.add("notch-collapsed");
   notchPill.classList.remove("hidden");
   notchControls.classList.add("hidden");
@@ -772,9 +772,9 @@ async function expandNotch() {
   isNotchExpanded = true;
   isNotchSideways = false;
   updateNotchLockUI();
-  widgetEl.classList.remove("notch-collapsed");
+  widgetEl.classList.remove("notch-collapsed", "notch-content-reveal");
+  widgetEl.classList.add("notch-resizing");
   notchPill.classList.add("hidden");
-  triggerImpactFlash();
 
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
@@ -786,20 +786,26 @@ async function expandNotch() {
     islandShape: settings.islandShape,
   }).catch(() => {});
 
-  setTimeout(() => {
+  if (!isNotchExpanded) {
+    widgetEl.classList.remove("notch-resizing");
+    return;
+  }
+
+  widgetEl.classList.remove("notch-resizing");
+  widgetEl.classList.add("notch-content-reveal");
+  triggerImpactFlash();
+
+  requestAnimationFrame(() => {
     const activeEl = lyricsList.querySelector(".lyric-line.active");
     if (activeEl) {
-      if (settings.style === "apple" && settings.appleAnim) {
-        const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
-        splitIntoVisualRows(activeEl, dur);
-      }
+      reapplyActiveLyricAnimation(activeEl);
       if (settings.autoScroll) {
-        smoothScrollLyricsTo(activeEl, 360);
+        smoothScrollLyricsTo(activeEl, 280);
       }
     }
     lastAutoHeight = 0;
     autoResizeToLyricsContent();
-  }, 180);
+  });
 }
 
 function scheduleNotchCollapse() {
