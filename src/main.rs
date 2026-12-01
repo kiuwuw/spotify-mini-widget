@@ -1,7 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
-mod glass_capture;
 mod lyrics;
 mod smtc;
 mod spotify_queue;
@@ -81,6 +80,11 @@ async fn fetch_lyrics(
 #[tauri::command]
 async fn set_always_on_top(window: tauri::Window, on_top: bool) -> Result<(), String> {
     window.set_always_on_top(on_top).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn set_fullscreen_mode(window: tauri::Window, fullscreen: bool) -> Result<(), String> {
+    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -339,9 +343,6 @@ async fn set_frosted_effect(
     {
         let _ = clear_acrylic(&window);
         let _ = clear_blur(&window);
-        if let Ok(hwnd_raw) = window.hwnd() {
-            glass_capture::set_exclude_from_capture(hwnd_raw.0 as isize, mode == "webgl");
-        }
         match mode.as_str() {
             "acrylic" => {
                 apply_acrylic(&window, Some((r, g, b, alpha))).map_err(|e| e.to_string())?;
@@ -349,32 +350,14 @@ async fn set_frosted_effect(
             "blur" => {
                 apply_blur(&window, Some((r, g, b, alpha))).map_err(|e| e.to_string())?;
             }
-            "webgl" => {
-                // Keep window truly transparent so WebGL refracts the real captured background
+            "texture" | "webgl" => {
+                let tex_alpha = alpha.min(165);
+                apply_acrylic(&window, Some((r, g, b, tex_alpha))).map_err(|e| e.to_string())?;
             }
             _ => {}
         }
     }
     Ok(())
-}
-
-#[tauri::command]
-async fn capture_behind_widget(
-    window: tauri::Window,
-    max_dim: Option<i32>,
-) -> Result<tauri::ipc::Response, String> {
-    #[cfg(target_os = "windows")]
-    {
-        let hwnd_raw = window.hwnd().map_err(|e| e.to_string())?;
-        let dim = max_dim.unwrap_or(512).clamp(128, 800);
-        let data = glass_capture::capture_behind(hwnd_raw.0 as isize, dim)?;
-        Ok(tauri::ipc::Response::new(data))
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = (window, max_dim);
-        Err("Only supported on Windows".to_string())
-    }
 }
 
 #[tauri::command]
@@ -489,13 +472,13 @@ fn main() {
             control_playback,
             fetch_lyrics,
             set_always_on_top,
+            set_fullscreen_mode,
             set_window_compact,
             set_ghost_mode,
             restore_window_bounds,
             get_window_bounds,
             set_notch_layout,
             set_frosted_effect,
-            capture_behind_widget,
             connect_spotify_queue,
             get_spotify_queue,
             ensure_spotify_running,

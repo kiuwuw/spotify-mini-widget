@@ -69,14 +69,14 @@ html, body {
 
 /* MacBook Notch Collapsed State */
 .widget.notch-collapsed {
-  border-radius: 0 0 12px 12px !important;
+  border-radius: 0 0 10px 10px !important;
   background: #000000;
   border: none !important;
 }
 
 .widget.notch-collapsed[data-shape="island"],
 .widget.notch-collapsed[data-anchor^="bottom-"] {
-  border-radius: 999px !important;
+  border-radius: 10px !important;
   background: rgba(16, 16, 18, 0.94);
 }
 
@@ -137,18 +137,23 @@ html, body {
   background: rgba(255, 255, 255, 0.36);
 }
 
-.webgl-glass-canvas {
+.texture-glass-layer {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   z-index: 1;
   pointer-events: none;
   border-radius: inherit;
-}
-
-.widget[data-frosted="webgl"] {
-  background: transparent;
+  background-image:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 38%,
+      rgba(255, 255, 255, 0.0) 58%,
+      rgba(255, 255, 255, 0.08) 100%
+    ),
+    url("data:image/svg+xml,%3Csvg viewBox='0 0 140 140' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.14'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 140px 140px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .widget.notch-collapsed .topbar,
@@ -312,8 +317,26 @@ html, body {
   color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   line-height: 1.2;
+}
+
+.notch-lyric-text {
+  display: inline-block;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.notch-lyric-text.marquee-active {
+  animation: notchMarquee var(--marquee-dur, 3.2s) linear 1 forwards;
+}
+
+@keyframes notchMarquee {
+  0%, 18% {
+    transform: translateX(0);
+  }
+  88%, 100% {
+    transform: translateX(var(--marquee-dist, -60px));
+  }
 }
 
 .notch-sub {
@@ -507,6 +530,7 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .drag-grip {
@@ -910,6 +934,45 @@ html, body {
   cursor: pointer;
 }
 
+/* Player Utility Strip (Vol, Sync, Queue, Sleep, Lirik) */
+.player-utility-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.util-btn {
+  flex: 1;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.util-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #fff;
+}
+
+.util-btn.active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--accent);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
 /* Lyrics Section */
 .lyrics-section {
   position: relative;
@@ -924,8 +987,8 @@ html, body {
 /* Sleep & Shutdown Popover */
 .sleep-popover {
   position: absolute;
-  top: 36px;
-  right: 48px;
+  top: 142px;
+  right: 16px;
   width: 235px;
   z-index: 60;
   display: flex;
@@ -971,8 +1034,8 @@ html, body {
 /* Quick Volume & Sync Popovers */
 .volume-popover {
   position: absolute;
-  top: 36px;
-  right: 28px;
+  top: 142px;
+  left: 14px;
   z-index: 60;
   display: flex;
   align-items: center;
@@ -999,8 +1062,8 @@ html, body {
 /* Quick Sync Popover */
 .sync-popover {
   position: absolute;
-  top: 36px;
-  right: 12px;
+  top: 142px;
+  left: 60px;
   z-index: 60;
   display: flex;
   gap: 4px;
@@ -1064,7 +1127,6 @@ html, body {
   flex-direction: column;
   gap: 12px;
   padding: 14px 8px 56px 4px;
-  scroll-behavior: smooth;
 }
 
 .lyrics-list::-webkit-scrollbar {
@@ -1153,6 +1215,11 @@ html, body {
 }
 
 .widget[data-style="apple"][data-apple-anim="true"] .lyric-line.active {
+  text-shadow: none;
+}
+
+.widget[data-style="apple"][data-apple-anim="true"] .lyric-line.active .lyric-row {
+  display: inline-block;
   background: linear-gradient(
     90deg,
     #ffffff 0%,
@@ -1165,25 +1232,19 @@ html, body {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: none;
-  animation: appleKaraokeSweep var(--line-dur, 2.4s) linear 1 forwards;
+  animation: appleKaraokeSweep var(--row-dur, 2.0s) linear var(--row-delay, 0s) 1 forwards;
 }
 
-.widget[data-style="apple"][data-apple-anim="true"][data-playing="false"] .lyric-line.active {
+.widget[data-style="apple"][data-apple-anim="true"][data-playing="false"] .lyric-line.active .lyric-row {
   animation-play-state: paused;
 }
 
 @keyframes appleKaraokeSweep {
   0% {
     background-position: 100% 0;
-    filter: blur(0.6px);
-  }
-  12% {
-    filter: blur(0);
   }
   100% {
     background-position: 0% 0;
-    filter: blur(0);
   }
 }
 
@@ -1321,4 +1382,245 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ============================================================================
+   Apple Music Fullscreen Mode (Double-Click Album Cover)
+   ============================================================================ */
+.exit-fullscreen-btn {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.10);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  transition: background 0.18s, transform 0.14s, color 0.18s;
+}
+
+.exit-fullscreen-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  transform: scale(1.04);
+}
+
+.widget.fullscreen-mode {
+  border-radius: 0 !important;
+  border: none !important;
+  padding: 48px 96px;
+  display: grid;
+  grid-template-columns: 440px 1fr;
+  grid-template-rows: 1fr;
+  gap: 88px;
+  align-items: center;
+  background: linear-gradient(
+    145deg,
+    rgba(var(--tint-r), var(--tint-g), var(--tint-b), 0.96) 0%,
+    rgba(calc(var(--tint-r) * 0.55), calc(var(--tint-g) * 0.55), calc(var(--tint-b) * 0.55), 0.98) 100%
+  ) !important;
+}
+
+.widget.fullscreen-mode .mesh-bg {
+  opacity: 0.95;
+}
+
+.widget.fullscreen-mode .topbar,
+.widget.fullscreen-mode .notch-pill,
+.widget.fullscreen-mode .notch-lock-btn,
+.widget.fullscreen-mode .player-utility-row {
+  display: none !important;
+}
+
+.widget.fullscreen-mode .player-card {
+  width: 440px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+}
+
+.widget.fullscreen-mode .track-row {
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.widget.fullscreen-mode .cover-wrap {
+  width: 410px;
+  height: 410px;
+  border-radius: 14px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.52);
+  cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.widget.fullscreen-mode .cover-wrap:hover {
+  transform: scale(1.015);
+}
+
+.widget.fullscreen-mode .cover-placeholder {
+  font-size: 88px;
+}
+
+.widget.fullscreen-mode .track-meta {
+  width: 410px;
+  text-align: left;
+  margin-top: 2px;
+}
+
+.widget.fullscreen-mode .track-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.96);
+}
+
+.widget.fullscreen-mode .track-artist {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.65);
+  margin-top: 2px;
+}
+
+.widget.fullscreen-mode .progress-row {
+  width: 410px;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.widget.fullscreen-mode .seek-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.24);
+  accent-color: rgba(255, 255, 255, 0.92);
+}
+
+.widget.fullscreen-mode .time-label {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.widget.fullscreen-mode .controls {
+  width: 410px;
+  justify-content: center;
+  gap: 32px;
+  margin-top: 4px;
+}
+
+.widget.fullscreen-mode .ctrl-btn {
+  width: 42px;
+  height: 42px;
+  color: rgba(255, 255, 255, 0.88);
+  background: transparent;
+}
+
+.widget.fullscreen-mode .ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.widget.fullscreen-mode .play-btn {
+  width: 52px;
+  height: 52px;
+  background: transparent !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  transform: scale(1.18);
+}
+
+.widget.fullscreen-mode .play-btn:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  transform: scale(1.25);
+}
+
+.widget.fullscreen-mode .main-content {
+  height: 84vh;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.widget.fullscreen-mode .lyrics-list {
+  padding: 22vh 24px 30vh 8px;
+  gap: 30px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 16%,
+    black 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    black 16%,
+    black 82%,
+    transparent 100%
+  );
+}
+
+.widget.fullscreen-mode .lyrics-list::-webkit-scrollbar {
+  display: none;
+}
+
+.widget.fullscreen-mode .lyric-line {
+  font-size: clamp(40px, 3.1vw, 52px) !important;
+  line-height: 1.24;
+  letter-spacing: -0.022em;
+}
+
+.widget.fullscreen-mode .lyric-line:not(.active) {
+  filter: blur(0.6px);
+  opacity: 0.42;
+  color: rgba(255, 255, 255, 0.46);
+}
+
+.widget.fullscreen-mode .lyric-line.past {
+  filter: blur(1px);
+  opacity: 0.24;
+}
+
+/* Apple Music Intro / Interlude Dots (...) */
+.lyric-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.lyric-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  animation: appleDotPulse 1.4s ease-in-out infinite;
+}
+
+.lyric-dots span:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.lyric-dots span:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@keyframes appleDotPulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
 }

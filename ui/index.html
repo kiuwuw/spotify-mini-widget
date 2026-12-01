@@ -15,15 +15,17 @@
       <div class="mesh-blob blob-3"></div>
     </div>
 
-    <!-- WebGL Liquid Glass Layer -->
-    <canvas id="webglGlassCanvas" class="webgl-glass-canvas hidden"></canvas>
+    <!-- Lightweight Texture Glass Overlay (Frosted Grain + Satin Sheen) -->
+    <div id="textureGlassLayer" class="texture-glass-layer hidden"></div>
 
     <!-- Collapsed Notch / Dynamic Island Pill -->
     <div id="notchPill" class="notch-pill hidden" data-tauri-drag-region>
       <img id="notchCover" class="notch-cover hidden" alt="Cover" />
       <div id="notchCoverFallback" class="notch-cover-fallback">♪</div>
       <div class="notch-text" data-tauri-drag-region>
-        <div id="notchLyric" class="notch-lyric">Menunggu Spotify...</div>
+        <div id="notchLyric" class="notch-lyric">
+          <span id="notchLyricText" class="notch-lyric-text">Menunggu Spotify...</span>
+        </div>
         <div id="notchSub" class="notch-sub">Putar lagu di Spotify</div>
       </div>
       <div id="notchControls" class="notch-controls hidden">
@@ -46,6 +48,14 @@
       </div>
     </div>
 
+    <!-- Exit Fullscreen Floating Pill (visible in Fullscreen Mode) -->
+    <button id="exitFullscreenBtn" class="exit-fullscreen-btn hidden" title="Keluar Fullscreen (Esc / Double-click Cover)">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+        <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z"/>
+      </svg>
+      <span>Exit</span>
+    </button>
+
     <!-- Ghost Mode Floating Indicator -->
     <div id="ghostBanner" class="ghost-banner hidden">
       GHOST MODE • Tekan <b>Alt+Shift+G</b> untuk kembali normal
@@ -63,52 +73,14 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="sleepBtn" class="icon-btn" title="Sleep & Shutdown Timer">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z"/>
-          </svg>
-        </button>
-        <button id="muteBtn" class="icon-btn" title="Mute / Unmute Spotify (Alt+Shift+M)">
-          <svg id="volOnIcon" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-          </svg>
-          <svg id="volMuteIcon" class="hidden" viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
-          </svg>
-        </button>
-        <button id="syncBtn" class="icon-btn active" title="Sync & Offset Lirik">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
-          </svg>
-        </button>
-        <button id="queueBtn" class="icon-btn" title="Antrean Lagu (Queue)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/>
-          </svg>
-        </button>
         <button id="notchBtn" class="icon-btn" title="Mode Notch / Dynamic Island">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
             <rect x="3" y="8" width="18" height="8" rx="4" />
           </svg>
         </button>
-        <button id="ghostBtn" class="icon-btn" title="Ghost Mode / Tembus Klik (Alt+Shift+G)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M12 2a7 7 0 0 0-7 7v11.5l2.5-2 2.5 2 2-1.6 2 1.6 2.5-2 2.5 2V9a7 7 0 0 0-7-7zm-2.5 9a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm5 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/>
-          </svg>
-        </button>
-        <button id="lyricsOnlyBtn" class="icon-btn" title="Mode Lirik-Only (Hover untuk kontrol)">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M4 5h16v2H4V5zm0 6h12v2H4v-2zm0 6h16v2H4v-2z"/>
-          </svg>
-        </button>
         <button id="pinBtn" class="icon-btn active" title="Always on Top (Aktif)">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
             <path d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z"/>
-          </svg>
-        </button>
-        <button id="lyricsToggleBtn" class="icon-btn active" title="Tampilkan / Sembunyikan Lirik">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
-            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
           </svg>
         </button>
         <button id="settingsBtn" class="icon-btn" title="Pengaturan Tampilan">
@@ -167,7 +139,7 @@
     <!-- Compact Player Card -->
     <section id="playerCard" class="player-card">
       <div class="track-row">
-        <div class="cover-wrap">
+        <div id="coverWrap" class="cover-wrap" title="Double-click untuk Fullscreen Apple Music">
           <img id="coverImg" class="cover-img hidden" alt="Album Cover" />
           <div id="coverPlaceholder" class="cover-placeholder">♪</div>
         </div>
@@ -204,6 +176,43 @@
         <span id="currentTime" class="time-label">0:00</span>
         <input id="seekBar" class="seek-bar" type="range" min="0" max="1000" value="0" />
         <span id="totalTime" class="time-label">0:00</span>
+      </div>
+
+      <!-- Player Utility Strip (Volume, Sync, Queue, Sleep, Compact Lyrics) -->
+      <div class="player-utility-row">
+        <button id="muteBtn" class="util-btn" title="Volume / Mute Spotify (Alt+Shift+M)">
+          <svg id="volOnIcon" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+          </svg>
+          <svg id="volMuteIcon" class="hidden" viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+          </svg>
+          <span>Vol</span>
+        </button>
+        <button id="syncBtn" class="util-btn active" title="Sync & Offset Lirik">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/>
+          </svg>
+          <span>Sync</span>
+        </button>
+        <button id="queueBtn" class="util-btn" title="Antrean Lagu (Queue)">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M15 6H3v2h12V6zm0 4H3v2h12v-2zM3 16h8v-2H3v2zM17 6v8.18c-.31-.11-.65-.18-1-.18-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3V8h3V6h-5z"/>
+          </svg>
+          <span>Queue</span>
+        </button>
+        <button id="sleepBtn" class="util-btn" title="Sleep & Shutdown Timer">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z"/>
+          </svg>
+          <span>Sleep</span>
+        </button>
+        <button id="lyricsToggleBtn" class="util-btn active" title="Tampilkan / Sembunyikan Lirik">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+            <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+          </svg>
+          <span data-i18n="lyricsBtnLabel">Lirik</span>
+        </button>
       </div>
     </section>
 
@@ -350,7 +359,7 @@
             <div class="segmented">
               <button class="seg-btn frosted-btn active" data-frosted="acrylic">Acrylic</button>
               <button class="seg-btn frosted-btn" data-frosted="blur">Soft Blur</button>
-              <button class="seg-btn frosted-btn" data-frosted="webgl">WebGL Glass</button>
+              <button class="seg-btn frosted-btn" data-frosted="texture">Texture Glass</button>
               <button class="seg-btn frosted-btn" data-frosted="off">Off</button>
             </div>
           </div>
@@ -366,6 +375,16 @@
               <button class="seg-btn lines-btn active" data-lines="all" data-i18n="lineAll">Bebas</button>
             </div>
           </div>
+
+          <label class="setting-toggle">
+            <span data-i18n="ghostModeLabel">Ghost Mode / Tembus Klik (Alt+Shift+G)</span>
+            <input id="ghostModeToggle" type="checkbox" />
+          </label>
+
+          <label class="setting-toggle">
+            <span data-i18n="lyricsOnlyLabel">Mode Lirik-Only (Hover untuk kontrol)</span>
+            <input id="lyricsOnlyToggle" type="checkbox" />
+          </label>
 
           <label class="setting-toggle">
             <span data-i18n="autoStartLabel">Auto-Start Spotify di Background</span>
@@ -436,7 +455,6 @@
     </div>
   </div>
 
-  <script src="webgl-glass.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

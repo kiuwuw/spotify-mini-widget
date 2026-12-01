@@ -6,6 +6,9 @@ const appWindow = getCurrentWindow();
 
 const widgetEl = document.getElementById("widget");
 const meshBgEl = document.getElementById("meshBg");
+const textureGlassLayer = document.getElementById("textureGlassLayer");
+const exitFullscreenBtn = document.getElementById("exitFullscreenBtn");
+const coverWrap = document.getElementById("coverWrap");
 const ghostBanner = document.getElementById("ghostBanner");
 const modeBadgeEl = document.getElementById("modeBadge");
 
@@ -13,6 +16,7 @@ const notchPill = document.getElementById("notchPill");
 const notchCover = document.getElementById("notchCover");
 const notchCoverFallback = document.getElementById("notchCoverFallback");
 const notchLyricEl = document.getElementById("notchLyric");
+const notchLyricTextEl = document.getElementById("notchLyricText");
 const notchSubEl = document.getElementById("notchSub");
 const notchControls = document.getElementById("notchControls");
 const notchPrevBtn = document.getElementById("notchPrevBtn");
@@ -60,8 +64,8 @@ const refreshQueueBtn = document.getElementById("refreshQueueBtn");
 const queueList = document.getElementById("queueList");
 
 const notchBtn = document.getElementById("notchBtn");
-const ghostBtn = document.getElementById("ghostBtn");
-const lyricsOnlyBtn = document.getElementById("lyricsOnlyBtn");
+const ghostModeToggle = document.getElementById("ghostModeToggle");
+const lyricsOnlyToggle = document.getElementById("lyricsOnlyToggle");
 const pinBtn = document.getElementById("pinBtn");
 const lyricsToggleBtn = document.getElementById("lyricsToggleBtn");
 const settingsBtn = document.getElementById("settingsBtn");
@@ -154,6 +158,7 @@ let settings = { ...DEFAULT_SETTINGS };
 let isQueueOpen = false;
 let isSettingsOpen = false;
 let isSpotifyMuted = false;
+let isFullscreen = false;
 
 const I18N = {
   id: {
@@ -205,6 +210,9 @@ const I18N = {
     sleepCancelBtn: "Batal",
     openShutdownApp: "Buka Shutdown Timer",
     sleepCustomPlaceholder: "Detik (mis. 120)",
+    lyricsBtnLabel: "Lirik",
+    ghostModeLabel: "Ghost Mode / Tembus Klik (Alt+Shift+G)",
+    lyricsOnlyLabel: "Mode Lirik-Only (Hover untuk kontrol)",
   },
   en: {
     focusBtn: "Center",
@@ -255,6 +263,9 @@ const I18N = {
     sleepCancelBtn: "Cancel",
     openShutdownApp: "Open Shutdown Timer",
     sleepCustomPlaceholder: "Seconds (e.g. 120)",
+    lyricsBtnLabel: "Lyrics",
+    ghostModeLabel: "Ghost Mode / Click-Through (Alt+Shift+G)",
+    lyricsOnlyLabel: "Lyrics-Only Mode (Hover for controls)",
   },
 };
 
@@ -324,6 +335,9 @@ function loadSettings() {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
       settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      if (settings.frostedMode === "webgl") {
+        settings.frostedMode = "texture";
+      }
     }
   } catch (_) {}
   syncSettingsUI();
@@ -430,7 +444,8 @@ function syncSettingsUI() {
   spotifyAnimRow.classList.toggle("hidden", isApple);
 
   widgetEl.classList.toggle("lyrics-only", settings.lyricsOnly);
-  lyricsOnlyBtn.classList.toggle("active", settings.lyricsOnly);
+  if (lyricsOnlyToggle) lyricsOnlyToggle.checked = settings.lyricsOnly;
+  if (ghostModeToggle) ghostModeToggle.checked = isGhost;
 }
 
 async function applyVisualSettings() {
@@ -443,9 +458,13 @@ async function applyVisualSettings() {
   widgetEl.dataset.spotifyAnim = String(settings.spotifyAnim);
   widgetEl.classList.toggle("no-outline", !settings.showOutline);
 
-  const isApple = settings.style === "apple";
+  const isApple = isFullscreen || settings.style === "apple";
   modeBadgeEl.textContent = isApple ? "APPLE MUSIC" : "SPOTIFY";
   meshBgEl.classList.toggle("hidden", !isApple);
+  if (isFullscreen) {
+    widgetEl.dataset.style = "apple";
+    widgetEl.dataset.appleAnim = "true";
+  }
 
   root.setProperty("--lyric-font-family", `"${settings.fontFamily}", "SpotifySans", "Segoe UI", sans-serif`);
   root.setProperty("--lyric-font-size", `${settings.fontSize}px`);
@@ -468,16 +487,10 @@ async function applyVisualSettings() {
   const alphaFloat = settings.opacity / 100;
   const cssAlpha = settings.frostedMode === "off"
     ? alphaFloat
-    : settings.frostedMode === "webgl"
-    ? Math.max(0.08, alphaFloat * 0.25)
     : Math.max(0.12, alphaFloat * 0.72);
   root.setProperty("--bg-opacity", cssAlpha.toFixed(2));
-
-  if (window.WebGLGlass) {
-    window.WebGLGlass.setEnabled(settings.frostedMode === "webgl");
-    window.WebGLGlass.setColors(tint);
-    window.WebGLGlass.setAlpha(alphaFloat);
-    window.WebGLGlass.setPillMode(settings.notchMode && !isNotchExpanded);
+  if (textureGlassLayer) {
+    textureGlassLayer.classList.toggle("hidden", settings.frostedMode !== "texture");
   }
 
   const dwmAlpha = Math.round(Math.min(240, Math.max(25, alphaFloat * 200)));
@@ -518,10 +531,6 @@ async function collapseNotch(immediate = false) {
   notchEq.classList.remove("hidden");
 
   const pillW = settings.notchAnchor === "bottom-left" ? 285 : 265;
-  if (window.WebGLGlass) {
-    window.WebGLGlass.setPillMode(true);
-    window.WebGLGlass.boost(800);
-  }
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
     width: pillW,
@@ -531,6 +540,7 @@ async function collapseNotch(immediate = false) {
     spring: settings.notchSpring,
     islandShape: settings.islandShape,
   }).catch(() => {});
+  requestAnimationFrame(updateNotchMarquee);
 }
 
 async function expandNotchSideways() {
@@ -540,10 +550,6 @@ async function expandNotchSideways() {
   notchControls.classList.remove("hidden");
   notchEq.classList.add("hidden");
   triggerImpactFlash();
-  if (window.WebGLGlass) {
-    window.WebGLGlass.setPillMode(true);
-    window.WebGLGlass.boost(800);
-  }
 
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
@@ -554,6 +560,7 @@ async function expandNotchSideways() {
     spring: settings.notchSpring,
     islandShape: settings.islandShape,
   }).catch(() => {});
+  requestAnimationFrame(updateNotchMarquee);
 }
 
 function getTargetExpandedWidth() {
@@ -576,10 +583,6 @@ async function expandNotch() {
   widgetEl.classList.remove("notch-collapsed");
   notchPill.classList.add("hidden");
   triggerImpactFlash();
-  if (window.WebGLGlass) {
-    window.WebGLGlass.setPillMode(false);
-    window.WebGLGlass.boost(800);
-  }
 
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
@@ -593,7 +596,7 @@ async function expandNotch() {
 }
 
 function scheduleNotchCollapse() {
-  if (!settings.notchMode) return;
+  if (!settings.notchMode || isFullscreen) return;
   if (isNotchExpanded && isNotchLocked) return;
   if (
     isSettingsOpen ||
@@ -701,10 +704,18 @@ function renderLyrics() {
   activeLyricIndex = -1;
 
   if (currentLyrics.synced && currentLyrics.lines.length > 0) {
+    const dots = document.createElement("div");
+    dots.id = "lyricIntroDots";
+    dots.className = "lyric-dots hidden";
+    dots.innerHTML = "<span></span><span></span><span></span>";
+    lyricsList.appendChild(dots);
+
     currentLyrics.lines.forEach((line, idx) => {
       const div = document.createElement("div");
       div.className = "lyric-line";
-      div.textContent = line.text || "♪";
+      const text = line.text || "♪";
+      div.textContent = text;
+      div.dataset.rawText = text;
       div.dataset.index = idx;
       div.addEventListener("click", () => seekTo(line.timeMs));
       lyricsList.appendChild(div);
@@ -745,6 +756,116 @@ async function loadLyricsForTrack(state) {
   }
 }
 
+function splitIntoVisualRows(el, totalDurSec) {
+  const raw = el.dataset.rawText ?? el.textContent;
+  const words = raw.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) {
+    el.innerHTML = `<span class="lyric-row" style="--row-dur:${totalDurSec.toFixed(2)}s;--row-delay:0s">${raw}</span>`;
+    return;
+  }
+
+  el.innerHTML = "";
+  const wordSpans = words.map((w, idx) => {
+    const s = document.createElement("span");
+    s.textContent = idx < words.length - 1 ? `${w} ` : w;
+    el.appendChild(s);
+    return s;
+  });
+
+  const rows = [];
+  let currentTop = null;
+  let currentText = "";
+  for (const ws of wordSpans) {
+    const top = Math.round(ws.getBoundingClientRect().top);
+    if (currentTop === null || Math.abs(top - currentTop) <= 4) {
+      currentTop = top;
+      currentText += ws.textContent;
+    } else {
+      rows.push(currentText.trimEnd());
+      currentTop = top;
+      currentText = ws.textContent;
+    }
+  }
+  if (currentText.trim()) rows.push(currentText.trimEnd());
+
+  if (rows.length <= 1) {
+    el.innerHTML = `<span class="lyric-row" style="--row-dur:${totalDurSec.toFixed(2)}s;--row-delay:0s">${raw}</span>`;
+    return;
+  }
+
+  const totalChars = rows.reduce((sum, r) => sum + Math.max(1, r.length), 0);
+  let accDelay = 0;
+  el.innerHTML = "";
+  rows.forEach((rowText, idx) => {
+    const rowDur = Math.max(0.25, totalDurSec * (Math.max(1, rowText.length) / totalChars));
+    const span = document.createElement("span");
+    span.className = "lyric-row";
+    span.textContent = rowText;
+    span.style.setProperty("--row-dur", `${rowDur.toFixed(2)}s`);
+    span.style.setProperty("--row-delay", `${accDelay.toFixed(2)}s`);
+    el.appendChild(span);
+    if (idx < rows.length - 1) {
+      el.appendChild(document.createElement("br"));
+    }
+    accDelay += rowDur;
+  });
+}
+
+let lyricsScrollRaf = null;
+
+function smoothScrollLyricsTo(el, durationMs = 540) {
+  if (!el || !lyricsList) return;
+  if (lyricsScrollRaf) {
+    cancelAnimationFrame(lyricsScrollRaf);
+    lyricsScrollRaf = null;
+  }
+  const containerRect = lyricsList.getBoundingClientRect();
+  const elRect = el.getBoundingClientRect();
+  const currentTop = lyricsList.scrollTop;
+  const targetTop = Math.max(
+    0,
+    currentTop + (elRect.top - containerRect.top) - (lyricsList.clientHeight - elRect.height) / 2
+  );
+  const delta = targetTop - currentTop;
+  if (Math.abs(delta) < 1) return;
+
+  const startTime = performance.now();
+  function step(now) {
+    const t = Math.min(1, (now - startTime) / durationMs);
+    // Smooth Apple-like cubic-bezier ease-out glide
+    const eased = 1 - Math.pow(1 - t, 3);
+    lyricsList.scrollTop = currentTop + delta * eased;
+    if (t < 1) {
+      lyricsScrollRaf = requestAnimationFrame(step);
+    } else {
+      lyricsScrollRaf = null;
+    }
+  }
+  lyricsScrollRaf = requestAnimationFrame(step);
+}
+
+function updateNotchMarquee() {
+  if (!notchLyricEl || !notchLyricTextEl) return;
+  notchLyricTextEl.classList.remove("marquee-active");
+  const overflow = notchLyricTextEl.scrollWidth - notchLyricEl.clientWidth;
+  if (overflow > 4) {
+    const dist = -(overflow + 10);
+    const dur = Math.max(2.2, Math.min(6.5, overflow / 30 + 1.2));
+    notchLyricTextEl.style.setProperty("--marquee-dist", `${dist}px`);
+    notchLyricTextEl.style.setProperty("--marquee-dur", `${dur.toFixed(2)}s`);
+    void notchLyricTextEl.offsetWidth;
+    notchLyricTextEl.classList.add("marquee-active");
+  }
+}
+
+function setNotchLyricText(text) {
+  if (!notchLyricTextEl) return;
+  const next = text || "♪";
+  if (notchLyricTextEl.textContent === next) return;
+  notchLyricTextEl.textContent = next;
+  requestAnimationFrame(updateNotchMarquee);
+}
+
 function updateActiveLyric(posMs) {
   if (!currentLyrics.synced || currentLyrics.lines.length === 0) return;
 
@@ -762,34 +883,50 @@ function updateActiveLyric(posMs) {
   if (newIdx === activeLyricIndex) return;
   activeLyricIndex = newIdx;
 
+  const introDots = document.getElementById("lyricIntroDots");
+  if (introDots) {
+    introDots.classList.toggle("hidden", !(newIdx < 0 && (isFullscreen || settings.style === "apple")));
+  }
+
   // Update Notch pill active lyric line
   if (newIdx >= 0 && lines[newIdx]) {
-    notchLyricEl.textContent = lines[newIdx].text || "♪";
+    setNotchLyricText(lines[newIdx].text || "♪");
   }
 
   const children = lyricsList.children;
   for (let i = 0; i < children.length; i++) {
     const el = children[i];
+    if (el.id === "lyricIntroDots") continue;
+    const lineIdx = parseInt(el.dataset.index, 10);
+    if (isNaN(lineIdx)) continue;
     el.classList.remove("active", "past", "hidden");
 
-    if (settings.lyricLines === "1" && i !== newIdx) {
+    if (settings.lyricLines === "1" && lineIdx !== newIdx) {
       el.classList.add("hidden");
-    } else if (settings.lyricLines === "2" && (i < newIdx || i > newIdx + 1)) {
+    } else if (settings.lyricLines === "2" && (lineIdx < newIdx || lineIdx > newIdx + 1)) {
       el.classList.add("hidden");
-    } else if (settings.lyricLines === "3" && (i < newIdx - 1 || i > newIdx + 1)) {
+    } else if (settings.lyricLines === "3" && (lineIdx < newIdx - 1 || lineIdx > newIdx + 1)) {
       el.classList.add("hidden");
     }
 
-    if (i < newIdx) {
+    if (lineIdx < newIdx) {
+      if (el.dataset.rawText && el.querySelector(".lyric-row")) {
+        el.textContent = el.dataset.rawText;
+      }
       el.classList.add("past");
-    } else if (i === newIdx) {
-      const nextTime = lines[i + 1]?.timeMs ?? (currentState.durationMs || lines[i].timeMs + 2800);
-      const lineDurSec = Math.max(0.8, Math.min(8.0, (nextTime - lines[i].timeMs) / 1000));
+    } else if (lineIdx === newIdx) {
+      const nextTime = lines[lineIdx + 1]?.timeMs ?? (currentState.durationMs || lines[lineIdx].timeMs + 2800);
+      const lineDurSec = Math.max(0.8, Math.min(8.0, (nextTime - lines[lineIdx].timeMs) / 1000));
       el.style.setProperty("--line-dur", `${lineDurSec.toFixed(2)}s`);
       el.classList.add("active");
-      if (settings.autoScroll) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (settings.style === "apple" && settings.appleAnim) {
+        splitIntoVisualRows(el, lineDurSec);
       }
+      if (settings.autoScroll) {
+        smoothScrollLyricsTo(el, 540);
+      }
+    } else if (el.dataset.rawText && el.querySelector(".lyric-row")) {
+      el.textContent = el.dataset.rawText;
     }
   }
 }
@@ -826,7 +963,7 @@ listen("player-state", async (event) => {
     trackArtistEl.textContent = next.artist || "Unknown Artist";
     notchSubEl.textContent = `${next.title || ""} • ${next.artist || ""}`;
     if (activeLyricIndex < 0) {
-      notchLyricEl.textContent = next.title || "Spotify";
+      setNotchLyricText(next.title || "Spotify");
     }
 
     if (next.thumbnailDataUrl) {
@@ -846,7 +983,7 @@ listen("player-state", async (event) => {
   } else {
     trackTitleEl.textContent = "Menunggu Spotify...";
     trackArtistEl.textContent = "Putar lagu di Spotify Desktop";
-    notchLyricEl.textContent = "Menunggu Spotify...";
+    setNotchLyricText("Menunggu Spotify...");
     notchSubEl.textContent = "Putar lagu di Spotify";
     coverImg.classList.add("hidden");
     coverPlaceholder.classList.remove("hidden");
@@ -884,7 +1021,7 @@ listen("spotify-mute-changed", (event) => {
 
 listen("ghost-mode-changed", (event) => {
   isGhost = Boolean(event.payload);
-  ghostBtn.classList.toggle("active", isGhost);
+  if (ghostModeToggle) ghostModeToggle.checked = isGhost;
   ghostBanner.classList.toggle("hidden", !isGhost);
   if (isGhost) {
     isSettingsOpen = false;
@@ -901,7 +1038,9 @@ setInterval(() => {
 
   if (!isSeeking) {
     currentTimeEl.textContent = formatTime(posMs);
-    totalTimeEl.textContent = formatTime(durationMs);
+    totalTimeEl.textContent = isFullscreen
+      ? `-${formatTime(Math.max(0, durationMs - posMs))}`
+      : formatTime(durationMs);
     const ratio = durationMs > 0 ? Math.min(1, Math.max(0, posMs / durationMs)) : 0;
     seekBar.value = Math.round(ratio * 1000);
     if (notchProgressFill) {
@@ -927,9 +1066,6 @@ function triggerImpactFlash() {
 // Notch Hover (sideways controls) & Click (open full) Events
 widgetEl.addEventListener("mouseenter", () => {
   clearTimeout(notchCollapseTimer);
-  if (window.WebGLGlass && settings.frostedMode === "webgl") {
-    window.WebGLGlass.boost(500);
-  }
 });
 
 widgetEl.addEventListener("mouseleave", () => {
@@ -944,7 +1080,7 @@ notchPill.addEventListener("mouseenter", () => {
 });
 
 appWindow.onFocusChanged(({ payload: focused }) => {
-  if (!focused && settings.notchMode && isNotchExpanded && !isNotchLocked) {
+  if (!focused && settings.notchMode && isNotchExpanded && !isNotchLocked && !isFullscreen) {
     collapseNotch();
   }
 });
@@ -968,6 +1104,111 @@ notchPlayBtn.addEventListener("click", async (e) => {
 notchNextBtn.addEventListener("click", async (e) => {
   e.stopPropagation();
   await invoke("control_playback", { action: "next", positionMs: null }).catch(() => {});
+});
+
+async function enterFullscreen() {
+  if (isFullscreen) return;
+  clearTimeout(notchCollapseTimer);
+  isFullscreen = true;
+
+  sleepPopover.classList.add("hidden");
+  volumePopover.classList.add("hidden");
+  syncPopover.classList.add("hidden");
+  isQueueOpen = false;
+  isSettingsOpen = false;
+  queuePanel.classList.add("hidden");
+  queueBtn.classList.remove("active");
+  settingsPanel.classList.add("hidden");
+  settingsBtn.classList.remove("active");
+
+  if (isCompact) {
+    isCompact = false;
+    lyricsToggleBtn.classList.add("active");
+    lyricsSection.classList.remove("hidden");
+  }
+
+  widgetEl.classList.remove("notch-collapsed", "lyrics-only");
+  notchPill.classList.add("hidden");
+  widgetEl.classList.add("fullscreen-mode");
+  exitFullscreenBtn.classList.remove("hidden");
+
+  await applyVisualSettings();
+  await invoke("set_fullscreen_mode", { fullscreen: true }).catch(() => {});
+
+  setTimeout(() => {
+    const activeEl = lyricsList.querySelector(".lyric-line.active");
+    if (activeEl) {
+      const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
+      splitIntoVisualRows(activeEl, dur);
+      smoothScrollLyricsTo(activeEl, 420);
+    }
+  }, 120);
+}
+
+async function exitFullscreen() {
+  if (!isFullscreen) return;
+  isFullscreen = false;
+
+  widgetEl.classList.remove("fullscreen-mode");
+  exitFullscreenBtn.classList.add("hidden");
+  await invoke("set_fullscreen_mode", { fullscreen: false }).catch(() => {});
+  await applyVisualSettings();
+
+  if (settings.notchMode) {
+    isNotchExpanded = true;
+    await invoke("set_notch_layout", {
+      anchor: settings.notchAnchor,
+      width: getTargetExpandedWidth(),
+      height: getTargetExpandedHeight(),
+      isExpanded: true,
+      animate: false,
+      spring: settings.notchSpring,
+      islandShape: settings.islandShape,
+    }).catch(() => {});
+  } else {
+    await restoreWindowBounds();
+  }
+
+  setTimeout(() => {
+    const activeEl = lyricsList.querySelector(".lyric-line.active");
+    if (activeEl) {
+      if (settings.style === "apple" && settings.appleAnim) {
+        const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
+        splitIntoVisualRows(activeEl, dur);
+      } else if (activeEl.dataset.rawText) {
+        activeEl.textContent = activeEl.dataset.rawText;
+      }
+      smoothScrollLyricsTo(activeEl, 420);
+    }
+  }, 120);
+}
+
+function toggleFullscreen() {
+  if (isFullscreen) {
+    exitFullscreen();
+  } else {
+    enterFullscreen();
+  }
+}
+
+if (coverWrap) {
+  coverWrap.addEventListener("dblclick", (e) => {
+    e.stopPropagation();
+    toggleFullscreen();
+  });
+}
+
+if (exitFullscreenBtn) {
+  exitFullscreenBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    exitFullscreen();
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && isFullscreen) {
+    exitFullscreen();
+  }
 });
 
 // Playback Controls
@@ -1020,21 +1261,25 @@ notchBtn.addEventListener("click", async () => {
   }
 });
 
-ghostBtn.addEventListener("click", async () => {
-  await invoke("set_ghost_mode", { enabled: !isGhost });
-});
+if (ghostModeToggle) {
+  ghostModeToggle.addEventListener("change", async () => {
+    await invoke("set_ghost_mode", { enabled: ghostModeToggle.checked });
+  });
+}
 
-lyricsOnlyBtn.addEventListener("click", () => {
-  settings.lyricsOnly = !settings.lyricsOnly;
-  if (settings.lyricsOnly && isCompact) {
-    isCompact = false;
-    lyricsToggleBtn.classList.add("active");
-    lyricsSection.classList.remove("hidden");
-    invoke("set_window_compact", { compact: false });
-  }
-  syncSettingsUI();
-  saveSettings();
-});
+if (lyricsOnlyToggle) {
+  lyricsOnlyToggle.addEventListener("change", () => {
+    settings.lyricsOnly = lyricsOnlyToggle.checked;
+    if (settings.lyricsOnly && isCompact) {
+      isCompact = false;
+      lyricsToggleBtn.classList.add("active");
+      lyricsSection.classList.remove("hidden");
+      invoke("set_window_compact", { compact: false });
+    }
+    syncSettingsUI();
+    saveSettings();
+  });
+}
 
 pinBtn.addEventListener("click", async () => {
   isPinned = !isPinned;
@@ -1250,7 +1495,7 @@ quickOffsetPlus.addEventListener("click", () => {
 quickCenterBtn.addEventListener("click", () => {
   const activeEl = lyricsList.querySelector(".lyric-line.active");
   if (activeEl) {
-    activeEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    smoothScrollLyricsTo(activeEl, 480);
   }
   syncPopover.classList.add("hidden");
 });
