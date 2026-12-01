@@ -23,7 +23,7 @@ use window_vibrancy::{apply_acrylic, apply_blur, clear_acrylic, clear_blur};
 use windows::Win32::Foundation::HWND;
 #[cfg(target_os = "windows")]
 use windows::Win32::Graphics::Dwm::{
-    DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
 };
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -83,8 +83,39 @@ async fn set_always_on_top(window: tauri::Window, on_top: bool) -> Result<(), St
 }
 
 #[tauri::command]
-async fn set_fullscreen_mode(window: tauri::Window, fullscreen: bool) -> Result<(), String> {
-    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())
+async fn set_fullscreen_mode(
+    state: State<'_, AppState>,
+    window: tauri::Window,
+    fullscreen: bool,
+) -> Result<(), String> {
+    state.anim_gen.fetch_add(1, Ordering::SeqCst);
+    #[cfg(target_os = "windows")]
+    if fullscreen {
+        if let Ok(hwnd_raw) = window.hwnd() {
+            unsafe {
+                let pref = windows::Win32::Graphics::Dwm::DWMWCP_DONOTROUND;
+                let _ = DwmSetWindowAttribute(
+                    HWND(hwnd_raw.0),
+                    DWMWA_WINDOW_CORNER_PREFERENCE,
+                    &pref as *const _ as *const _,
+                    std::mem::size_of_val(&pref) as u32,
+                );
+            }
+        }
+        if let Ok(Some(monitor)) = window.current_monitor() {
+            let mpos = monitor.position();
+            let msize = monitor.size();
+            let _ = window.set_position(tauri::Position::Physical(tauri::PhysicalPosition::new(
+                mpos.x, mpos.y,
+            )));
+            let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize::new(
+                msize.width,
+                msize.height,
+            )));
+        }
+    }
+    let _ = window.set_fullscreen(fullscreen);
+    Ok(())
 }
 
 #[tauri::command]
@@ -295,8 +326,29 @@ async fn set_notch_layout(
 ) -> Result<(), String> {
     let my_gen = state.anim_gen.fetch_add(1, Ordering::SeqCst) + 1;
     let scale = window.scale_factor().unwrap_or(1.0);
+    let is_island = island_shape.as_deref() == Some("island");
     let target_w = (width * scale).round() as i32;
     let target_h = (height * scale).round() as i32;
+
+    #[cfg(target_os = "windows")]
+    if let Ok(hwnd_raw) = window.hwnd() {
+        unsafe {
+            let corner_pref = DWMWCP_ROUND;
+            let _ = DwmSetWindowAttribute(
+                HWND(hwnd_raw.0),
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &corner_pref as *const _ as *const _,
+                std::mem::size_of_val(&corner_pref) as u32,
+            );
+            let no_border: u32 = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+            let _ = DwmSetWindowAttribute(
+                HWND(hwnd_raw.0),
+                DWMWA_BORDER_COLOR,
+                &no_border as *const _ as *const _,
+                std::mem::size_of_val(&no_border) as u32,
+            );
+        }
+    }
 
     let start_size = window
         .inner_size()
@@ -314,7 +366,6 @@ async fn set_notch_layout(
         let msize = monitor.size();
         let margin = (10.0 * scale).round() as i32;
         let taskbar_h = (50.0 * scale).round() as i32;
-        let is_island = island_shape.as_deref() == Some("island");
         let top_notch_y = if is_island {
             mpos.y + (8.0 * scale).round() as i32
         } else {
@@ -567,6 +618,13 @@ fn main() {
                             DWMWA_WINDOW_CORNER_PREFERENCE,
                             &pref as *const _ as *const _,
                             std::mem::size_of_val(&pref) as u32,
+                        );
+                        let no_border: u32 = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+                        let _ = DwmSetWindowAttribute(
+                            HWND(hwnd_raw.0),
+                            DWMWA_BORDER_COLOR,
+                            &no_border as *const _ as *const _,
+                            std::mem::size_of_val(&no_border) as u32,
                         );
                     }
                 }

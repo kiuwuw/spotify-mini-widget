@@ -75,6 +75,8 @@ const closeBtn = document.getElementById("closeBtn");
 
 const langBtns = document.querySelectorAll(".lang-btn");
 const styleBtns = document.querySelectorAll(".style-btn");
+const colorPresetRow = document.getElementById("colorPresetRow");
+const colorPresetBtns = document.querySelectorAll(".color-preset-btn");
 const notchModeToggle = document.getElementById("notchModeToggle");
 const shapeBtns = document.querySelectorAll(".shape-btn");
 const triggerBtns = document.querySelectorAll(".trigger-btn");
@@ -133,6 +135,7 @@ const BOUNDS_KEY = "spotify_widget_bounds_v1";
 const DEFAULT_SETTINGS = {
   lang: "id",
   style: "spotify",
+  colorPreset: "rainbow",
   notchMode: false,
   islandShape: "notch",
   notchTrigger: "hover",
@@ -214,6 +217,7 @@ const I18N = {
     lyricsBtnLabel: "Lirik",
     ghostModeLabel: "Ghost Mode / Tembus Klik (Alt+Shift+G)",
     lyricsOnlyLabel: "Mode Lirik-Only (Hover untuk kontrol)",
+    colorPresetLabel: "Template Gradient (Color)",
   },
   en: {
     focusBtn: "Center",
@@ -267,6 +271,7 @@ const I18N = {
     lyricsBtnLabel: "Lyrics",
     ghostModeLabel: "Ghost Mode / Click-Through (Alt+Shift+G)",
     lyricsOnlyLabel: "Lyrics-Only Mode (Hover for controls)",
+    colorPresetLabel: "Gradient Preset (Color)",
   },
 };
 
@@ -384,8 +389,23 @@ async function saveWindowBounds() {
 
 function syncSettingsUI() {
   applyLanguage();
-  styleBtns.forEach((btn) => {
+  colorPresetBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    settings.colorPreset = btn.dataset.preset;
+    syncSettingsUI();
+    applyVisualSettings();
+    saveSettings();
+  });
+});
+
+styleBtns.forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.style === settings.style);
+  });
+  if (colorPresetRow) {
+    colorPresetRow.classList.toggle("hidden", settings.style !== "color");
+  }
+  colorPresetBtns.forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.preset === settings.colorPreset);
   });
   notchModeToggle.checked = settings.notchMode;
   notchBtn.classList.toggle("active", settings.notchMode);
@@ -452,30 +472,69 @@ function syncSettingsUI() {
 async function applyVisualSettings() {
   const root = document.documentElement.style;
   widgetEl.dataset.style = settings.style;
+  widgetEl.dataset.colorPreset = settings.colorPreset || "rainbow";
   widgetEl.dataset.frosted = settings.frostedMode;
   widgetEl.dataset.anchor = settings.notchAnchor;
+  widgetEl.dataset.lines = settings.lyricLines;
   widgetEl.dataset.shape = settings.islandShape;
   widgetEl.dataset.appleAnim = String(settings.appleAnim);
   widgetEl.dataset.spotifyAnim = String(settings.spotifyAnim);
   widgetEl.classList.toggle("no-outline", !settings.showOutline);
 
-  const isApple = isFullscreen || settings.style === "apple";
-  modeBadgeEl.textContent = isApple ? "APPLE MUSIC" : "SPOTIFY";
-  meshBgEl.classList.toggle("hidden", !isApple);
-  if (isFullscreen) {
-    widgetEl.dataset.style = "apple";
-    widgetEl.dataset.appleAnim = "true";
-  }
+  const isApple = settings.style === "apple";
+  const isBlue = settings.style === "blue";
+  const isColor = settings.style === "color";
+  const isYellowing = settings.style === "yellowing";
+  modeBadgeEl.textContent = isApple
+    ? "APPLE MUSIC"
+    : isBlue
+    ? "WINDOWS 11 MUSIC"
+    : isColor
+    ? "ALBUM COLOR"
+    : isYellowing
+    ? "YELLOWING"
+    : "SPOTIFY";
+  meshBgEl.classList.toggle("hidden", !(isApple || isBlue || isYellowing));
 
   root.setProperty("--lyric-font-family", `"${settings.fontFamily}", "SpotifySans", "Segoe UI", sans-serif`);
   root.setProperty("--lyric-font-size", `${settings.fontSize}px`);
 
-  const tint = settings.dynamicColor ? albumTint : hexToRgb(settings.lockedColor);
+  const baseTint = isBlue && settings.dynamicColor && albumTint.r === 18 && albumTint.g === 18 && albumTint.b === 18
+    ? { r: 12, g: 24, b: 54 }
+    : isYellowing && settings.dynamicColor && albumTint.r === 18 && albumTint.g === 18 && albumTint.b === 18
+    ? { r: 52, g: 40, b: 8 }
+    : settings.dynamicColor || isColor
+    ? albumTint
+    : hexToRgb(settings.lockedColor);
+  const tint = baseTint;
   root.setProperty("--tint-r", String(tint.r));
   root.setProperty("--tint-g", String(tint.g));
   root.setProperty("--tint-b", String(tint.b));
 
-  if (settings.dynamicColor) {
+  const hasAlbumTint = (settings.dynamicColor || isColor) && !(albumTint.r === 18 && albumTint.g === 18 && albumTint.b === 18);
+  const albumBrightR = Math.min(255, Math.round(tint.r * 1.45 + 65));
+  const albumBrightG = Math.min(255, Math.round(tint.g * 1.45 + 65));
+  const albumBrightB = Math.min(255, Math.round(tint.b * 1.45 + 65));
+  const albumAccentStr = hasAlbumTint ? `rgb(${albumBrightR}, ${albumBrightG}, ${albumBrightB})` : "#a855f7";
+  root.setProperty("--album-accent", albumAccentStr);
+
+  // Hover highlight color: follow album secondary/bright tint when Dynamic Color has album art, else theme accent
+  const themeAccent = isApple ? "#fa2d48" : isBlue ? "#38bdf8" : isYellowing ? "#facc15" : isColor ? albumAccentStr : "#1db954";
+  if (hasAlbumTint) {
+    root.setProperty("--lyric-hover-color", albumAccentStr);
+  } else {
+    root.setProperty("--lyric-hover-color", themeAccent);
+  }
+
+  if (isBlue && !settings.dynamicColor) {
+    root.setProperty("--mesh-c1", "rgba(56, 189, 248, 0.34)");
+    root.setProperty("--mesh-c2", "rgba(59, 130, 246, 0.32)");
+    root.setProperty("--mesh-c3", "rgba(15, 23, 42, 0.55)");
+  } else if (isYellowing && !settings.dynamicColor) {
+    root.setProperty("--mesh-c1", "rgba(250, 204, 21, 0.34)");
+    root.setProperty("--mesh-c2", "rgba(234, 179, 8, 0.28)");
+    root.setProperty("--mesh-c3", "rgba(40, 30, 8, 0.55)");
+  } else if (settings.dynamicColor || isColor) {
     root.setProperty("--mesh-c1", meshColors.c1);
     root.setProperty("--mesh-c2", meshColors.c2);
     root.setProperty("--mesh-c3", meshColors.c3);
@@ -488,13 +547,15 @@ async function applyVisualSettings() {
   const alphaFloat = settings.opacity / 100;
   const cssAlpha = settings.frostedMode === "off"
     ? alphaFloat
-    : Math.max(0.12, alphaFloat * 0.72);
+    : alphaFloat >= 0.99
+    ? 1.0
+    : Math.max(0.12, alphaFloat * 0.78);
   root.setProperty("--bg-opacity", cssAlpha.toFixed(2));
   if (textureGlassLayer) {
     textureGlassLayer.classList.toggle("hidden", settings.frostedMode !== "texture");
   }
 
-  const dwmAlpha = Math.round(Math.min(240, Math.max(25, alphaFloat * 200)));
+  const dwmAlpha = Math.round(Math.min(245, Math.max(25, alphaFloat * 220)));
   await invoke("set_frosted_effect", {
     mode: settings.frostedMode,
     r: tint.r,
@@ -502,6 +563,74 @@ async function applyVisualSettings() {
     b: tint.b,
     alpha: dwmAlpha,
   }).catch(() => {});
+
+  updateColorCycleState();
+}
+
+const COLOR_PRESETS = {
+  rainbow: [
+    [239, 68, 68],
+    [245, 158, 11],
+    [234, 179, 8],
+    [34, 197, 94],
+    [6, 182, 212],
+    [59, 130, 246],
+    [168, 85, 247],
+    [236, 72, 153],
+  ],
+  sunset: [
+    [225, 29, 72],
+    [249, 115, 22],
+    [250, 204, 21],
+    [236, 72, 153],
+    [147, 51, 234],
+  ],
+  cyber: [
+    [6, 182, 212],
+    [59, 130, 246],
+    [139, 92, 246],
+    [236, 72, 153],
+  ],
+  aurora: [
+    [16, 185, 129],
+    [20, 184, 166],
+    [56, 189, 248],
+    [99, 102, 241],
+    [168, 85, 247],
+  ],
+};
+
+let colorCycleTimer = null;
+let colorCyclePhase = 0;
+
+function updateColorCycleState() {
+  const active = settings.style === "color";
+  if (active && !colorCycleTimer) {
+    colorCycleTimer = setInterval(() => {
+      if (document.hidden || settings.style !== "color") return;
+      const palette = COLOR_PRESETS[settings.colorPreset] || COLOR_PRESETS.rainbow;
+      colorCyclePhase = (colorCyclePhase + 0.008) % palette.length;
+      const i0 = Math.floor(colorCyclePhase);
+      const i1 = (i0 + 1) % palette.length;
+      const frac = colorCyclePhase - i0;
+      const c0 = palette[i0];
+      const c1 = palette[i1];
+      const r = Math.round(c0[0] + (c1[0] - c0[0]) * frac);
+      const g = Math.round(c0[1] + (c1[1] - c0[1]) * frac);
+      const b = Math.round(c0[2] + (c1[2] - c0[2]) * frac);
+
+      const root = document.documentElement.style;
+      const accentStr = `rgb(${r}, ${g}, ${b})`;
+      root.setProperty("--color-cycle", accentStr);
+      root.setProperty("--lyric-hover-color", accentStr);
+      root.setProperty("--tint-r", String(Math.round(r * 0.32)));
+      root.setProperty("--tint-g", String(Math.round(g * 0.32)));
+      root.setProperty("--tint-b", String(Math.round(b * 0.32)));
+    }, 50);
+  } else if (!active && colorCycleTimer) {
+    clearInterval(colorCycleTimer);
+    colorCycleTimer = null;
+  }
 }
 
 // Notch / Dynamic Island Transitions (3-stage: Idle Pill -> Hover Sideways -> Click Full)
@@ -568,15 +697,77 @@ function getTargetExpandedWidth() {
   return isQueueOpen || isSettingsOpen ? 660 : 400;
 }
 
+let lastAutoHeight = 0;
+
+function measureDynamicLyricsHeight() {
+  const headerEl = document.querySelector(".topbar");
+  const playerEl = document.getElementById("playerCard");
+  const headerH = settings.lyricsOnly || !headerEl ? 0 : headerEl.offsetHeight;
+  const playerH = settings.lyricsOnly || !playerEl ? 0 : playerEl.offsetHeight;
+
+  let visibleH = 0;
+  let visibleCount = 0;
+  const children = lyricsList ? lyricsList.children : [];
+  for (let i = 0; i < children.length; i++) {
+    const el = children[i];
+    if (!el.classList.contains("hidden") && el.offsetHeight > 0) {
+      visibleH += el.offsetHeight;
+      visibleCount++;
+    }
+  }
+  if (visibleCount === 0) {
+    if (settings.lyricLines === "1") return settings.lyricsOnly ? 110 : 255;
+    if (settings.lyricLines === "2") return settings.lyricsOnly ? 165 : 315;
+    return settings.lyricsOnly ? 220 : 375;
+  }
+
+  const gapsH = Math.max(0, visibleCount - 1) * 12;
+  const paddingH = 54; // widget vertical padding + lyrics-list padding (10+18) + breathing room
+  const total = headerH + playerH + visibleH + gapsH + paddingH;
+  return Math.max(130, Math.min(560, Math.ceil(total)));
+}
+
 function getTargetExpandedHeight() {
-  if (settings.lyricLines === "1") return settings.lyricsOnly ? 120 : 225;
-  if (settings.lyricLines === "2") return settings.lyricsOnly ? 175 : 275;
-  if (settings.lyricLines === "3") return settings.lyricsOnly ? 230 : 325;
+  if (settings.lyricLines === "1" || settings.lyricLines === "2" || settings.lyricLines === "3") {
+    return measureDynamicLyricsHeight();
+  }
   return settings.lyricsOnly ? 380 : 520;
 }
 
+function autoResizeToLyricsContent() {
+  if (
+    isFullscreen ||
+    isCompact ||
+    isQueueOpen ||
+    isSettingsOpen ||
+    (settings.notchMode && !isNotchExpanded)
+  ) {
+    return;
+  }
+  if (settings.lyricLines !== "1" && settings.lyricLines !== "2" && settings.lyricLines !== "3") {
+    return;
+  }
+  requestAnimationFrame(() => {
+    const targetH = measureDynamicLyricsHeight();
+    if (Math.abs(targetH - lastAutoHeight) < 6) return;
+    lastAutoHeight = targetH;
+    invoke("set_notch_layout", {
+      anchor: settings.notchAnchor,
+      width: getTargetExpandedWidth(),
+      height: targetH,
+      isExpanded: true,
+      animate: true,
+      spring: settings.notchSpring,
+      islandShape: settings.islandShape,
+    }).catch(() => {});
+  });
+}
+
+let lastNotchExpandAt = 0;
+
 async function expandNotch() {
   if (!settings.notchMode || isNotchExpanded) return;
+  lastNotchExpandAt = performance.now();
   clearTimeout(notchCollapseTimer);
   isNotchExpanded = true;
   isNotchSideways = false;
@@ -606,6 +797,8 @@ async function expandNotch() {
         smoothScrollLyricsTo(activeEl, 360);
       }
     }
+    lastAutoHeight = 0;
+    autoResizeToLyricsContent();
   }, 180);
 }
 
@@ -880,6 +1073,23 @@ function setNotchLyricText(text) {
   requestAnimationFrame(updateNotchMarquee);
 }
 
+function splitIntoYellowChars(el, totalDurSec) {
+  const raw = el.dataset.rawText ?? el.textContent;
+  const chars = Array.from(raw);
+  if (chars.length === 0) return;
+
+  const sweepDur = Math.max(0.5, totalDurSec * 0.85);
+  const step = sweepDur / Math.max(1, chars.length);
+  el.innerHTML = "";
+  chars.forEach((ch, idx) => {
+    const span = document.createElement("span");
+    span.className = "yellow-char";
+    span.textContent = ch;
+    span.style.setProperty("--char-delay", `${(idx * step).toFixed(3)}s`);
+    el.appendChild(span);
+  });
+}
+
 function updateActiveLyric(posMs) {
   if (!currentLyrics.synced || currentLyrics.lines.length === 0) return;
 
@@ -913,6 +1123,7 @@ function updateActiveLyric(posMs) {
     if (el.id === "lyricIntroDots") continue;
     const lineIdx = parseInt(el.dataset.index, 10);
     if (isNaN(lineIdx)) continue;
+    const wasActive = el.classList.contains("active");
     el.classList.remove("active", "past", "hidden");
 
     if (settings.lyricLines === "1" && lineIdx !== newIdx) {
@@ -924,7 +1135,7 @@ function updateActiveLyric(posMs) {
     }
 
     if (lineIdx < newIdx) {
-      if (el.dataset.rawText && el.querySelector(".lyric-row")) {
+      if (wasActive && el.dataset.rawText && (el.querySelector(".lyric-row") || el.querySelector(".yellow-char"))) {
         el.textContent = el.dataset.rawText;
       }
       el.classList.add("past");
@@ -935,14 +1146,17 @@ function updateActiveLyric(posMs) {
       el.classList.add("active");
       if (settings.style === "apple" && settings.appleAnim) {
         splitIntoVisualRows(el, lineDurSec);
+      } else if (settings.style === "yellowing") {
+        splitIntoYellowChars(el, lineDurSec);
       }
       if (settings.autoScroll) {
-        smoothScrollLyricsTo(el, 540);
+        smoothScrollLyricsTo(el, 580);
       }
-    } else if (el.dataset.rawText && el.querySelector(".lyric-row")) {
+    } else if (wasActive && el.dataset.rawText && (el.querySelector(".lyric-row") || el.querySelector(".yellow-char"))) {
       el.textContent = el.dataset.rawText;
     }
   }
+  autoResizeToLyricsContent();
 }
 
 async function seekTo(ms) {
@@ -1099,10 +1313,16 @@ appWindow.onFocusChanged(({ payload: focused }) => {
   }
 });
 
-notchPill.addEventListener("click", () => {
-  if (settings.notchMode) {
+notchPill.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (settings.notchMode && !isNotchExpanded) {
     expandNotch();
   }
+});
+
+notchPill.addEventListener("dblclick", (e) => {
+  e.stopPropagation();
+  e.preventDefault();
 });
 
 notchPrevBtn.addEventListener("click", async (e) => {
@@ -1119,6 +1339,18 @@ notchNextBtn.addEventListener("click", async (e) => {
   e.stopPropagation();
   await invoke("control_playback", { action: "next", positionMs: null }).catch(() => {});
 });
+
+function reapplyActiveLyricAnimation(activeEl) {
+  if (!activeEl) return;
+  const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
+  if (settings.style === "apple" && settings.appleAnim) {
+    splitIntoVisualRows(activeEl, dur);
+  } else if (settings.style === "yellowing") {
+    splitIntoYellowChars(activeEl, dur);
+  } else if (activeEl.dataset.rawText) {
+    activeEl.textContent = activeEl.dataset.rawText;
+  }
+}
 
 async function enterFullscreen() {
   if (isFullscreen) return;
@@ -1152,8 +1384,7 @@ async function enterFullscreen() {
   setTimeout(() => {
     const activeEl = lyricsList.querySelector(".lyric-line.active");
     if (activeEl) {
-      const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
-      splitIntoVisualRows(activeEl, dur);
+      reapplyActiveLyricAnimation(activeEl);
       smoothScrollLyricsTo(activeEl, 420);
     }
   }, 120);
@@ -1186,12 +1417,7 @@ async function exitFullscreen() {
   setTimeout(() => {
     const activeEl = lyricsList.querySelector(".lyric-line.active");
     if (activeEl) {
-      if (settings.style === "apple" && settings.appleAnim) {
-        const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
-        splitIntoVisualRows(activeEl, dur);
-      } else if (activeEl.dataset.rawText) {
-        activeEl.textContent = activeEl.dataset.rawText;
-      }
+      reapplyActiveLyricAnimation(activeEl);
       smoothScrollLyricsTo(activeEl, 420);
     }
   }, 120);
@@ -1205,12 +1431,17 @@ function toggleFullscreen() {
   }
 }
 
-if (coverWrap) {
-  coverWrap.addEventListener("dblclick", (e) => {
-    e.stopPropagation();
-    toggleFullscreen();
-  });
-}
+widgetEl.addEventListener("dblclick", (e) => {
+  if (
+    e.target.closest(
+      "button, input, label, select, a, .lyric-line, .queue-item, .font-suggestion-item, .settings-panel, .queue-panel, .sleep-popover, .sync-popover, .notch-pill"
+    )
+  ) {
+    return;
+  }
+  e.stopPropagation();
+  toggleFullscreen();
+});
 
 if (exitFullscreenBtn) {
   exitFullscreenBtn.addEventListener("click", (e) => {
@@ -1619,8 +1850,14 @@ async function loadQueue() {
       queueList.appendChild(item);
     });
   } catch (err) {
-    queueAuthBox.classList.remove("hidden");
-    queueList.innerHTML = "";
+    const msg = String(err || "");
+    if (msg.includes("NOT_CONNECTED") || msg.includes("TOKEN_EXPIRED")) {
+      queueAuthBox.classList.remove("hidden");
+      queueList.innerHTML = "";
+    } else {
+      queueAuthBox.classList.add("hidden");
+      queueList.innerHTML = `<div class="queue-note">Gagal memuat antrean. Coba Refresh lagi.</div>`;
+    }
   }
 }
 
@@ -1643,6 +1880,15 @@ connectQueueBtn.addEventListener("click", async () => {
 refreshQueueBtn.addEventListener("click", () => loadQueue());
 
 // Settings Controls
+colorPresetBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    settings.colorPreset = btn.dataset.preset;
+    syncSettingsUI();
+    applyVisualSettings();
+    saveSettings();
+  });
+});
+
 styleBtns.forEach((btn) => {
   btn.addEventListener("click", () => {
     settings.style = btn.dataset.style;
@@ -1813,6 +2059,7 @@ fontSizeSlider.addEventListener("input", () => {
   fontSizeVal.textContent = `${settings.fontSize}px`;
   document.documentElement.style.setProperty("--lyric-font-size", `${settings.fontSize}px`);
   saveSettings();
+  autoResizeToLyricsContent();
 });
 
 opacitySlider.addEventListener("input", () => {
@@ -1834,6 +2081,7 @@ frostedBtns.forEach((btn) => {
 linesBtns.forEach((btn) => {
   btn.addEventListener("click", async () => {
     settings.lyricLines = btn.dataset.lines;
+    widgetEl.dataset.lines = settings.lyricLines;
     syncSettingsUI();
     saveSettings();
     const prevIdx = activeLyricIndex;

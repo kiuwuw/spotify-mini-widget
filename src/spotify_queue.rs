@@ -36,6 +36,7 @@ struct TokenResponse {
 struct CompanionTokenFile {
     access_token: Option<String>,
     refresh_token: Option<String>,
+    client_id: Option<String>,
     expires_at: Option<u64>,
 }
 
@@ -100,13 +101,20 @@ fn try_load_companion_tokens(auth: &mut SpotifyAuthState) -> bool {
                     if let Some(acc) = parsed.access_token {
                         auth.access_token = Some(acc);
                         auth.refresh_token = parsed.refresh_token;
+                        if let Some(cid) = parsed.client_id {
+                            if !cid.trim().is_empty() && cid != "YOUR_SPOTIFY_CLIENT_ID" {
+                                auth.client_id = Some(cid);
+                            }
+                        }
                         auth.token_file_path = Some(token_path);
 
-                        let cfg_path = dir.join("config.json");
-                        if let Ok(cfg_raw) = std::fs::read_to_string(&cfg_path) {
-                            if let Ok(cfg) = serde_json::from_str::<CompanionConfigFile>(&cfg_raw) {
-                                if cfg.client_id.as_deref().unwrap_or("") != "YOUR_SPOTIFY_CLIENT_ID" {
-                                    auth.client_id = cfg.client_id;
+                        if auth.client_id.is_none() {
+                            let cfg_path = dir.join("config.json");
+                            if let Ok(cfg_raw) = std::fs::read_to_string(&cfg_path) {
+                                if let Ok(cfg) = serde_json::from_str::<CompanionConfigFile>(&cfg_raw) {
+                                    if cfg.client_id.as_deref().unwrap_or("") != "YOUR_SPOTIFY_CLIENT_ID" {
+                                        auth.client_id = cfg.client_id;
+                                    }
                                 }
                             }
                         }
@@ -233,6 +241,7 @@ pub async fn start_oauth_pkce(
     let file_obj = CompanionTokenFile {
         access_token: Some(parsed.access_token.clone()),
         refresh_token: parsed.refresh_token.clone(),
+        client_id: Some(client_id.clone()),
         expires_at: None,
     };
     if let Ok(json_str) = serde_json::to_string_pretty(&file_obj) {
@@ -289,6 +298,7 @@ async fn try_refresh_token(client: &reqwest::Client, auth: &SharedSpotifyAuth) -
         let file_obj = CompanionTokenFile {
             access_token: Some(new_access.clone()),
             refresh_token: Some(new_refresh),
+            client_id: Some(client_id),
             expires_at: None,
         };
         if let Ok(json_str) = serde_json::to_string_pretty(&file_obj) {
