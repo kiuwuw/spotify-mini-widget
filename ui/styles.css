@@ -697,6 +697,44 @@ html, body {
   border-color: var(--accent);
 }
 
+.font-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 4px;
+  max-height: 144px;
+  overflow-y: auto;
+  border-radius: 7px;
+  background: rgba(16, 16, 18, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.font-suggestion-item {
+  width: 100%;
+  flex-shrink: 0;
+  min-height: 26px;
+  line-height: 1.25;
+  text-align: left;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background 0.12s, color 0.12s;
+}
+
+.font-suggestion-item:hover,
+.font-suggestion-item.active {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--accent);
+}
+
 .segmented {
   display: flex;
   gap: 4px;
@@ -987,7 +1025,7 @@ html, body {
 /* Sleep & Shutdown Popover */
 .sleep-popover {
   position: absolute;
-  top: 142px;
+  top: 174px;
   right: 16px;
   width: 235px;
   z-index: 60;
@@ -1031,30 +1069,24 @@ html, body {
   white-space: nowrap;
 }
 
-/* Quick Volume & Sync Popovers */
-.volume-popover {
-  position: absolute;
-  top: 142px;
-  left: 14px;
-  z-index: 60;
+/* Inline Volume Drawer (extends below utility strip) */
+.volume-drawer {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(22, 22, 24, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(16px);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.volume-popover .seg-btn {
-  padding: 4px 8px;
+.volume-drawer .seg-btn {
+  padding: 4px 10px;
   white-space: nowrap;
 }
 
 .volume-slider {
-  width: 110px;
+  flex: 1;
+  min-width: 0;
   accent-color: var(--accent);
   cursor: pointer;
 }
@@ -1062,7 +1094,7 @@ html, body {
 /* Quick Sync Popover */
 .sync-popover {
   position: absolute;
-  top: 142px;
+  top: 174px;
   left: 60px;
   z-index: 60;
   display: flex;

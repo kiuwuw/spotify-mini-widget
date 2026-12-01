@@ -88,7 +88,11 @@ async fn set_fullscreen_mode(window: tauri::Window, fullscreen: bool) -> Result<
 }
 
 #[tauri::command]
-async fn set_window_compact(window: tauri::Window, compact: bool) -> Result<(), String> {
+async fn set_window_compact(
+    window: tauri::Window,
+    compact: bool,
+    extra_height: Option<f64>,
+) -> Result<(), String> {
     let current_width = window
         .inner_size()
         .ok()
@@ -96,10 +100,11 @@ async fn set_window_compact(window: tauri::Window, compact: bool) -> Result<(), 
         .unwrap_or(400.0)
         .max(320.0);
 
+    let extra = extra_height.unwrap_or(0.0);
     let size = if compact {
-        tauri::LogicalSize::new(current_width, 136.0)
+        tauri::LogicalSize::new(current_width, 178.0 + extra)
     } else {
-        tauri::LogicalSize::new(current_width, 540.0)
+        tauri::LogicalSize::new(current_width, 540.0 + extra)
     };
     window.set_size(size).map_err(|e| e.to_string())
 }
@@ -215,6 +220,65 @@ async fn connect_spotify_queue(state: State<'_, AppState>, client_id: String) ->
 #[tauri::command]
 async fn get_spotify_queue(state: State<'_, AppState>) -> Result<Vec<QueueTrack>, String> {
     spotify_queue::fetch_queue(&state.http, &state.spotify_auth).await
+}
+
+#[tauri::command]
+async fn get_system_fonts() -> Result<Vec<String>, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::collections::BTreeSet;
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        use windows::Win32::Graphics::Gdi::{
+            EnumFontFamiliesExW, GetDC, ReleaseDC, DEFAULT_CHARSET, ENUMLOGFONTEXW, LOGFONTW,
+            TEXTMETRICW,
+        };
+
+        unsafe extern "system" fn enum_proc(
+            lpelfe: *const LOGFONTW,
+            _lpntme: *const TEXTMETRICW,
+            _font_type: u32,
+            lparam: windows::Win32::Foundation::LPARAM,
+        ) -> i32 {
+            if lpelfe.is_null() || lparam.0 == 0 {
+                return 1;
+            }
+            let ex = &*(lpelfe as *const ENUMLOGFONTEXW);
+            let face = &ex.elfLogFont.lfFaceName;
+            let len = face.iter().position(|&c| c == 0).unwrap_or(face.len());
+            if len > 0 {
+                let name = OsString::from_wide(&face[..len]).to_string_lossy().into_owned();
+                if !name.starts_with('@') && !name.is_empty() {
+                    let set = &mut *(lparam.0 as *mut BTreeSet<String>);
+                    set.insert(name);
+                }
+            }
+            1
+        }
+
+        let mut fonts = BTreeSet::new();
+        unsafe {
+            let hdc = GetDC(HWND::default());
+            if !hdc.is_invalid() {
+                let mut lf = LOGFONTW::default();
+                lf.lfCharSet = DEFAULT_CHARSET;
+                let ptr = &mut fonts as *mut BTreeSet<String> as isize;
+                EnumFontFamiliesExW(
+                    hdc,
+                    &lf,
+                    Some(enum_proc),
+                    windows::Win32::Foundation::LPARAM(ptr),
+                    0,
+                );
+                ReleaseDC(HWND::default(), hdc);
+            }
+        }
+        Ok(fonts.into_iter().collect())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Ok(vec![])
+    }
 }
 
 #[tauri::command]
@@ -478,6 +542,7 @@ fn main() {
             restore_window_bounds,
             get_window_bounds,
             set_notch_layout,
+            get_system_fonts,
             set_frosted_effect,
             connect_spotify_queue,
             get_spotify_queue,
@@ -513,7 +578,13 @@ fn main() {
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&show_item, &mute_item, &quit_item])?;
 
-            let mut tray_builder = TrayIconBuilder::new()
+            let tray_icon = tauri::image::Image::new_owned(
+                include_bytes!("../icons/tray_64.rgba").to_vec(),
+                64,
+                64,
+            );
+            let tray_builder = TrayIconBuilder::new()
+                .icon(tray_icon)
                 .menu(&tray_menu)
                 .tooltip("Spotify Mini Widget")
                 .show_menu_on_left_click(false)
@@ -560,9 +631,6 @@ fn main() {
                         }
                     }
                 });
-            if let Some(icon) = app.default_window_icon().cloned() {
-                tray_builder = tray_builder.icon(icon);
-            }
             let _tray = tray_builder.build(app)?;
 
             // SMTC background polling thread

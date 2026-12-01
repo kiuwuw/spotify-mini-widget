@@ -121,13 +121,6 @@
       </div>
     </div>
 
-    <!-- Quick Volume Popover -->
-    <div id="volumePopover" class="volume-popover hidden">
-      <button id="volumeMuteToggleBtn" class="seg-btn" title="Mute / Unmute (Alt+Shift+M)">Mute</button>
-      <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" step="1" value="100" />
-      <span id="volumeVal" class="setting-val">100%</span>
-    </div>
-
     <!-- Quick Sync Popover -->
     <div id="syncPopover" class="sync-popover hidden">
       <button id="quickOffsetMinus" class="seg-btn">-0.2s</button>
@@ -213,6 +206,13 @@
           </svg>
           <span data-i18n="lyricsBtnLabel">Lirik</span>
         </button>
+      </div>
+
+      <!-- Inline Volume Drawer (extends below utility strip) -->
+      <div id="volumePopover" class="volume-drawer hidden">
+        <button id="volumeMuteToggleBtn" class="seg-btn" title="Mute / Unmute (Alt+Shift+M)">Mute</button>
+        <input id="volumeSlider" class="volume-slider" type="range" min="0" max="100" step="1" value="100" />
+        <span id="volumeVal" class="setting-val">100%</span>
       </div>
     </section>
 
@@ -334,6 +334,7 @@
               <button class="seg-btn font-btn" data-font="Segoe UI">Segoe UI</button>
             </div>
             <input id="customFontInput" class="font-input" type="text" placeholder="Ketik nama font di PC (mis. Gotham, Arial)" />
+            <div id="fontSuggestions" class="font-suggestions hidden"></div>
           </div>
 
           <div class="setting-item">

@@ -83,6 +83,7 @@ const notchSpringToggle = document.getElementById("notchSpringToggle");
 
 const fontBtns = document.querySelectorAll(".font-btn");
 const customFontInput = document.getElementById("customFontInput");
+const fontSuggestions = document.getElementById("fontSuggestions");
 const fontSizeSlider = document.getElementById("fontSizeSlider");
 const fontSizeVal = document.getElementById("fontSizeVal");
 const opacitySlider = document.getElementById("opacitySlider");
@@ -593,6 +594,19 @@ async function expandNotch() {
     spring: settings.notchSpring,
     islandShape: settings.islandShape,
   }).catch(() => {});
+
+  setTimeout(() => {
+    const activeEl = lyricsList.querySelector(".lyric-line.active");
+    if (activeEl) {
+      if (settings.style === "apple" && settings.appleAnim) {
+        const dur = parseFloat(activeEl.style.getPropertyValue("--line-dur")) || 2.4;
+        splitIntoVisualRows(activeEl, dur);
+      }
+      if (settings.autoScroll) {
+        smoothScrollLyricsTo(activeEl, 360);
+      }
+    }
+  }, 180);
 }
 
 function scheduleNotchCollapse() {
@@ -1297,7 +1311,11 @@ lyricsToggleBtn.addEventListener("click", async () => {
   }
   lyricsToggleBtn.classList.toggle("active", !isCompact);
   lyricsSection.classList.toggle("hidden", isCompact);
-  await invoke("set_window_compact", { compact: isCompact });
+  const volOpen = !volumePopover.classList.contains("hidden");
+  await invoke("set_window_compact", {
+    compact: isCompact,
+    extraHeight: volOpen ? 40 : 0,
+  });
 });
 
 let sleepRemainingSecs = 0;
@@ -1391,6 +1409,13 @@ muteBtn.addEventListener("click", async (e) => {
   sleepPopover.classList.add("hidden");
   syncPopover.classList.add("hidden");
   const isNowHidden = volumePopover.classList.toggle("hidden");
+  muteBtn.classList.toggle("active", !isNowHidden || isSpotifyMuted);
+  if (isCompact) {
+    await invoke("set_window_compact", {
+      compact: true,
+      extraHeight: isNowHidden ? 0 : 40,
+    }).catch(() => {});
+  }
   if (!isNowHidden) {
     try {
       const [vol, muted] = await invoke("get_spotify_volume");
@@ -1558,9 +1583,6 @@ document.addEventListener("click", (e) => {
   if (!syncPopover.contains(e.target) && !syncBtn.contains(e.target)) {
     syncPopover.classList.add("hidden");
   }
-  if (!volumePopover.contains(e.target) && !muteBtn.contains(e.target)) {
-    volumePopover.classList.add("hidden");
-  }
   if (!sleepPopover.contains(e.target) && !sleepBtn.contains(e.target)) {
     sleepPopover.classList.add("hidden");
   }
@@ -1699,6 +1721,82 @@ fontBtns.forEach((btn) => {
   });
 });
 
+let cachedSystemFonts = null;
+
+async function ensureSystemFontsLoaded() {
+  if (cachedSystemFonts) return cachedSystemFonts;
+  try {
+    cachedSystemFonts = await invoke("get_system_fonts");
+  } catch (_) {
+    cachedSystemFonts = [];
+  }
+  return cachedSystemFonts;
+}
+
+async function renderFontSuggestions(query) {
+  if (!fontSuggestions) return;
+  const fonts = await ensureSystemFontsLoaded();
+  const q = (query || "").trim().toLowerCase();
+
+  let matches;
+  if (!q) {
+    matches = fonts;
+  } else {
+    const starts = [];
+    const contains = [];
+    for (const f of fonts) {
+      const fl = f.toLowerCase();
+      if (fl.startsWith(q)) {
+        starts.push(f);
+      } else if (fl.includes(q)) {
+        contains.push(f);
+      }
+    }
+    matches = [...starts, ...contains];
+  }
+
+  if (matches.length === 0) {
+    fontSuggestions.classList.add("hidden");
+    return;
+  }
+
+  fontSuggestions.innerHTML = "";
+  const curFontLower = (settings.fontFamily || "").toLowerCase();
+  matches.forEach((f) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "font-suggestion-item";
+    if (f.toLowerCase() === curFontLower) {
+      btn.classList.add("active");
+    }
+    btn.textContent = f;
+    btn.style.fontFamily = `"${f}", sans-serif`;
+    btn.addEventListener("mousedown", (e) => {
+      e.preventDefault();
+      customFontInput.value = f;
+      settings.fontFamily = f;
+      fontBtns.forEach((b) => {
+        b.classList.toggle("active", b.dataset.font.toLowerCase() === f.toLowerCase());
+      });
+      applyVisualSettings();
+      saveSettings();
+      fontSuggestions.classList.add("hidden");
+    });
+    fontSuggestions.appendChild(btn);
+  });
+  fontSuggestions.classList.remove("hidden");
+}
+
+customFontInput.addEventListener("focus", () => {
+  renderFontSuggestions(customFontInput.value);
+});
+
+customFontInput.addEventListener("blur", () => {
+  setTimeout(() => {
+    if (fontSuggestions) fontSuggestions.classList.add("hidden");
+  }, 150);
+});
+
 customFontInput.addEventListener("input", () => {
   const val = customFontInput.value.trim();
   settings.fontFamily = val || "SpotifySans";
@@ -1707,6 +1805,7 @@ customFontInput.addEventListener("input", () => {
   });
   applyVisualSettings();
   saveSettings();
+  renderFontSuggestions(val);
 });
 
 fontSizeSlider.addEventListener("input", () => {
