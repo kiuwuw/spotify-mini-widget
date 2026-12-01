@@ -26,9 +26,9 @@ A lightweight, always-on-top Spotify mini player and queue/lyrics widget for Win
 - **Customizable UI & 2 Themes:** Switch between 2 built-in themes, with custom font support and clean styling in `ui/`.
 
 ### Preview
-| Spotify Theme (Player) | Spotify Theme (Settings) | Apple Music Theme (Player) | Apple Music Theme (Settings) |
+| Spotify Theme | Apple Music Theme | Settings Panel | Fullscreen Lyrics |
 | :---: | :---: | :---: | :---: |
-| ![Spotify Player](screenshots/spotify-player.png) | ![Spotify Settings](screenshots/spotify-settings.jpg) | ![Apple Music Player](screenshots/apple-player.jpg) | ![Apple Music Settings](screenshots/apple-settings.jpg) |
+| ![Spotify Theme](screenshots/spotify-player.png) | ![Apple Music Theme](screenshots/apple-player.png) | ![Settings Panel](screenshots/spotify-settings.jpg) | ![Fullscreen Lyrics](screenshots/fullscreen-lyrics.jpg) |
 
 ### Project Structure
 ```text
