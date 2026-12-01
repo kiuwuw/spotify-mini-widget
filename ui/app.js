@@ -1764,7 +1764,7 @@ notchLockBtn.addEventListener("click", () => {
   }
 });
 
-queueBtn.addEventListener("click", async (e) => {
+queueBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   isSettingsOpen = false;
   settingsPanel.classList.add("hidden");
@@ -1782,9 +1782,9 @@ queueBtn.addEventListener("click", async (e) => {
       lyricsSection.classList.remove("hidden");
     }
     if (settings.notchMode && !isNotchExpanded) {
-      await expandNotch();
+      expandNotch();
     } else {
-      await invoke("set_notch_layout", {
+      invoke("set_notch_layout", {
         anchor: settings.notchAnchor,
         width: getTargetExpandedWidth(),
         height: getTargetExpandedHeight(),
@@ -1794,10 +1794,10 @@ queueBtn.addEventListener("click", async (e) => {
         islandShape: settings.islandShape,
       }).catch(() => {});
     }
-    loadQueue();
+    loadQueue(false);
   } else {
     if (!settings.notchMode || isNotchExpanded) {
-      await invoke("set_notch_layout", {
+      invoke("set_notch_layout", {
         anchor: settings.notchAnchor,
         width: getTargetExpandedWidth(),
         height: getTargetExpandedHeight(),
@@ -1827,37 +1827,74 @@ langBtns.forEach((btn) => {
   });
 });
 
-async function loadQueue() {
-  queueList.innerHTML = `<div class="queue-note">Memuat antrean...</div>`;
+let cachedQueueTracks = null;
+let cachedQueueTime = 0;
+let cachedQueueTrackKey = "";
+let isQueueFetching = false;
+
+function renderQueueTracks(tracks) {
+  queueAuthBox.classList.add("hidden");
+  if (!tracks || tracks.length === 0) {
+    queueList.innerHTML = `<div class="queue-note">Antrean kosong.</div>`;
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  tracks.forEach((t) => {
+    const item = document.createElement("div");
+    item.className = "queue-item";
+    item.innerHTML = `
+      ${t.coverUrl ? `<img src="${t.coverUrl}" loading="lazy" alt="" />` : ""}
+      <div class="queue-item-meta">
+        <div class="queue-item-title">${t.title}</div>
+        <div class="queue-item-artist">${t.artist}</div>
+      </div>
+    `;
+    frag.appendChild(item);
+  });
+  queueList.innerHTML = "";
+  queueList.appendChild(frag);
+}
+
+async function loadQueue(force = false) {
+  const trackKey = `${currentState.artist || ""}::${currentState.title || ""}`;
+  const isFresh =
+    !force &&
+    cachedQueueTracks !== null &&
+    cachedQueueTrackKey === trackKey &&
+    Date.now() - cachedQueueTime < 15000;
+
+  if (isFresh) {
+    if (queueList.children.length === 0) {
+      renderQueueTracks(cachedQueueTracks);
+    }
+    return;
+  }
+
+  if (isQueueFetching) return;
+  isQueueFetching = true;
+
+  if (queueList.children.length === 0 || force) {
+    queueList.innerHTML = `<div class="queue-note">Memuat antrean...</div>`;
+  }
+
   try {
     const tracks = await invoke("get_spotify_queue");
-    queueAuthBox.classList.add("hidden");
-    if (!tracks || tracks.length === 0) {
-      queueList.innerHTML = `<div class="queue-note">Antrean kosong.</div>`;
-      return;
-    }
-    queueList.innerHTML = "";
-    tracks.forEach((t) => {
-      const item = document.createElement("div");
-      item.className = "queue-item";
-      item.innerHTML = `
-        ${t.coverUrl ? `<img src="${t.coverUrl}" alt="" />` : ""}
-        <div class="queue-item-meta">
-          <div class="queue-item-title">${t.title}</div>
-          <div class="queue-item-artist">${t.artist}</div>
-        </div>
-      `;
-      queueList.appendChild(item);
-    });
+    cachedQueueTracks = tracks || [];
+    cachedQueueTime = Date.now();
+    cachedQueueTrackKey = trackKey;
+    renderQueueTracks(cachedQueueTracks);
   } catch (err) {
     const msg = String(err || "");
     if (msg.includes("NOT_CONNECTED") || msg.includes("TOKEN_EXPIRED")) {
+      cachedQueueTracks = null;
       queueAuthBox.classList.remove("hidden");
       queueList.innerHTML = "";
-    } else {
+    } else if (!cachedQueueTracks) {
       queueAuthBox.classList.add("hidden");
       queueList.innerHTML = `<div class="queue-note">Gagal memuat antrean. Coba Refresh lagi.</div>`;
     }
+  } finally {
+    isQueueFetching = false;
   }
 }
 
@@ -1877,7 +1914,7 @@ connectQueueBtn.addEventListener("click", async () => {
   }
 });
 
-refreshQueueBtn.addEventListener("click", () => loadQueue());
+refreshQueueBtn.addEventListener("click", () => loadQueue(true));
 
 // Settings Controls
 colorPresetBtns.forEach((btn) => {
@@ -2003,12 +2040,14 @@ async function renderFontSuggestions(query) {
 
   if (matches.length === 0) {
     fontSuggestions.classList.add("hidden");
+    fontSuggestions.innerHTML = "";
     return;
   }
 
   fontSuggestions.innerHTML = "";
   const curFontLower = (settings.fontFamily || "").toLowerCase();
-  matches.forEach((f) => {
+  const frag = document.createDocumentFragment();
+  matches.slice(0, 50).forEach((f) => {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "font-suggestion-item";
@@ -2027,9 +2066,11 @@ async function renderFontSuggestions(query) {
       applyVisualSettings();
       saveSettings();
       fontSuggestions.classList.add("hidden");
+      fontSuggestions.innerHTML = "";
     });
-    fontSuggestions.appendChild(btn);
+    frag.appendChild(btn);
   });
+  fontSuggestions.appendChild(frag);
   fontSuggestions.classList.remove("hidden");
 }
 
@@ -2039,19 +2080,26 @@ customFontInput.addEventListener("focus", () => {
 
 customFontInput.addEventListener("blur", () => {
   setTimeout(() => {
-    if (fontSuggestions) fontSuggestions.classList.add("hidden");
+    if (fontSuggestions) {
+      fontSuggestions.classList.add("hidden");
+      fontSuggestions.innerHTML = "";
+    }
   }, 150);
 });
 
+let fontInputTimer = null;
 customFontInput.addEventListener("input", () => {
   const val = customFontInput.value.trim();
   settings.fontFamily = val || "SpotifySans";
   fontBtns.forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.font.toLowerCase() === settings.fontFamily.toLowerCase());
   });
-  applyVisualSettings();
-  saveSettings();
   renderFontSuggestions(val);
+  clearTimeout(fontInputTimer);
+  fontInputTimer = setTimeout(() => {
+    applyVisualSettings();
+    saveSettings();
+  }, 120);
 });
 
 fontSizeSlider.addEventListener("input", () => {

@@ -30,7 +30,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, MOD_ALT, MOD_NOREPEAT, MOD_SHIFT,
 };
 #[cfg(target_os = "windows")]
-use windows::Win32::UI::WindowsAndMessaging::{GetMessageW, MSG, WM_HOTKEY};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetMessageW, SetWindowPos, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, WM_HOTKEY,
+};
 
 struct AppState {
     http: reqwest::Client,
@@ -409,8 +411,11 @@ async fn set_notch_layout(
         return Ok(());
     }
 
-    let steps = 22;
-    let step_delay = Duration::from_millis(16);
+    let steps = 10;
+    let step_delay = Duration::from_millis(12);
+    #[cfg(target_os = "windows")]
+    let hwnd_raw_opt = window.hwnd().ok().map(|h| h.0 as isize);
+
     for i in 1..=steps {
         if state.anim_gen.load(Ordering::SeqCst) != my_gen {
             return Ok(());
@@ -425,16 +430,30 @@ async fn set_notch_layout(
 
         let cur_w = (start_size.0 as f64 + (target_w - start_size.0) as f64 * ease)
             .round()
-            .max(180.0) as u32;
+            .max(180.0) as i32;
         let cur_h = (start_size.1 as f64 + (target_h - start_size.1) as f64 * ease)
             .round()
-            .max(36.0) as u32;
-        let _ = window.set_size(tauri::PhysicalSize::new(cur_w, cur_h));
+            .max(36.0) as i32;
+        let cur_x = (start_pos.0 as f64 + (target_x - start_pos.0) as f64 * ease).round() as i32;
+        let cur_y = (start_pos.1 as f64 + (target_y - start_pos.1) as f64 * ease).round() as i32;
 
-        if anchor != "free" {
-            let cur_x = (start_pos.0 as f64 + (target_x - start_pos.0) as f64 * ease).round() as i32;
-            let cur_y = (start_pos.1 as f64 + (target_y - start_pos.1) as f64 * ease).round() as i32;
-            let _ = window.set_position(tauri::PhysicalPosition::new(cur_x, cur_y));
+        #[cfg(target_os = "windows")]
+        if let Some(raw) = hwnd_raw_opt {
+            let flags = if anchor == "free" {
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE
+            } else {
+                SWP_NOZORDER | SWP_NOACTIVATE
+            };
+            unsafe {
+                let _ = SetWindowPos(HWND(raw as *mut _), None, cur_x, cur_y, cur_w, cur_h, flags);
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            let _ = window.set_size(tauri::PhysicalSize::new(cur_w as u32, cur_h as u32));
+            if anchor != "free" {
+                let _ = window.set_position(tauri::PhysicalPosition::new(cur_x, cur_y));
+            }
         }
 
         if i < steps {
