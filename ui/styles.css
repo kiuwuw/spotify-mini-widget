@@ -242,36 +242,12 @@ html, body {
   animation: notchSmoothIn 0.24s ease-out forwards;
 }
 
-.widget.notch-resizing .topbar,
-.widget.notch-resizing .player-card,
-.widget.notch-resizing .main-content {
-  visibility: hidden;
-  opacity: 0;
-}
-
-.widget.notch-resizing .mesh-bg {
-  opacity: 0;
-}
-
 .widget.notch-resizing .mesh-blob {
   animation-play-state: paused;
 }
 
-.widget.notch-content-reveal .topbar,
-.widget.notch-content-reveal .player-card,
-.widget.notch-content-reveal .main-content {
-  animation: notchContentIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes notchContentIn {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.widget.notch-resizing .lyric-line:not(.active) {
+  filter: none !important;
 }
 
 @keyframes notchSpringIn {

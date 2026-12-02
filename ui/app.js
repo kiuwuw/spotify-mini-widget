@@ -11,6 +11,7 @@ const exitFullscreenBtn = document.getElementById("exitFullscreenBtn");
 const coverWrap = document.getElementById("coverWrap");
 const ghostBanner = document.getElementById("ghostBanner");
 const modeBadgeEl = document.getElementById("modeBadge");
+const spotifyTrayBtn = document.getElementById("spotifyTrayBtn");
 
 const notchPill = document.getElementById("notchPill");
 const notchCover = document.getElementById("notchCover");
@@ -472,6 +473,7 @@ styleBtns.forEach((btn) => {
 async function applyVisualSettings() {
   const root = document.documentElement.style;
   widgetEl.dataset.style = settings.style;
+  invoke("sync_tray_theme", { style: settings.style }).catch(() => {});
   widgetEl.dataset.colorPreset = settings.colorPreset || "rainbow";
   widgetEl.dataset.frosted = settings.frostedMode;
   widgetEl.dataset.anchor = settings.notchAnchor;
@@ -772,9 +774,10 @@ async function expandNotch() {
   isNotchExpanded = true;
   isNotchSideways = false;
   updateNotchLockUI();
-  widgetEl.classList.remove("notch-collapsed", "notch-content-reveal");
+  widgetEl.classList.remove("notch-collapsed");
   widgetEl.classList.add("notch-resizing");
   notchPill.classList.add("hidden");
+  triggerImpactFlash();
 
   await invoke("set_notch_layout", {
     anchor: settings.notchAnchor,
@@ -786,14 +789,8 @@ async function expandNotch() {
     islandShape: settings.islandShape,
   }).catch(() => {});
 
-  if (!isNotchExpanded) {
-    widgetEl.classList.remove("notch-resizing");
-    return;
-  }
-
   widgetEl.classList.remove("notch-resizing");
-  widgetEl.classList.add("notch-content-reveal");
-  triggerImpactFlash();
+  if (!isNotchExpanded) return;
 
   requestAnimationFrame(() => {
     const activeEl = lyricsList.querySelector(".lyric-line.active");
@@ -2244,5 +2241,39 @@ closeBtn.addEventListener("click", async () => {
   await appWindow.close();
 });
 
+function updateSpotifyTrayUI(hidden) {
+  if (!spotifyTrayBtn) return;
+  spotifyTrayBtn.classList.toggle("active", Boolean(hidden));
+  spotifyTrayBtn.title = hidden
+    ? "Tampilkan Spotify Desktop dari Tray"
+    : "Kirim Spotify Desktop ke Tray";
+}
+
+if (spotifyTrayBtn) {
+  spotifyTrayBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    try {
+      const hidden = await invoke("toggle_spotify_to_tray");
+      updateSpotifyTrayUI(hidden);
+    } catch (_) {}
+  });
+}
+
+listen("spotify-tray-changed", (event) => {
+  updateSpotifyTrayUI(Boolean(event.payload));
+});
+
+listen("tray-set-style", (event) => {
+  const style = event.payload;
+  if (!style) return;
+  settings.style = style;
+  syncSettingsUI();
+  applyVisualSettings();
+  saveSettings();
+  const activeEl = lyricsList.querySelector(".lyric-line.active");
+  if (activeEl) reapplyActiveLyricAnimation(activeEl);
+});
+
 loadSettings();
 invoke("get_spotify_mute").then(updateMuteUI).catch(() => {});
+invoke("get_spotify_tray_state").then(updateSpotifyTrayUI).catch(() => {});

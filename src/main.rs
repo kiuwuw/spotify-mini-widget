@@ -10,9 +10,9 @@ use smtc::PlayerState;
 use spotify_queue::{QueueTrack, SharedSpotifyAuth, SpotifyAuthState};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, State};
 use tokio::sync::Mutex;
@@ -20,10 +20,14 @@ use tokio::sync::Mutex;
 #[cfg(target_os = "windows")]
 use window_vibrancy::{apply_acrylic, apply_blur, clear_acrylic, clear_blur};
 #[cfg(target_os = "windows")]
-use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM};
 #[cfg(target_os = "windows")]
 use windows::Win32::Graphics::Dwm::{
     DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+};
+#[cfg(target_os = "windows")]
+use windows::Win32::System::Threading::{
+    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -31,7 +35,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 #[cfg(target_os = "windows")]
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetMessageW, SetWindowPos, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, WM_HOTKEY,
+    EnumWindows, GetClassNameW, GetMessageW, GetWindow, GetWindowTextLengthW,
+    GetWindowThreadProcessId, IsWindowVisible, SetForegroundWindow, SetWindowPos, ShowWindow,
+    GW_OWNER, MSG, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SW_HIDE, SW_RESTORE, SW_SHOW,
+    WM_HOTKEY,
 };
 
 struct AppState {
@@ -40,6 +47,17 @@ struct AppState {
     ghost_mode: Arc<AtomicBool>,
     anim_gen: Arc<AtomicU64>,
     spotify_auth: SharedSpotifyAuth,
+    hidden_spotify_hwnds: Arc<std::sync::Mutex<Vec<isize>>>,
+}
+
+static TRAY_THEME_ITEMS: OnceLock<Vec<(&'static str, CheckMenuItem<tauri::Wry>)>> = OnceLock::new();
+
+fn update_tray_theme_checks(active_style: &str) {
+    if let Some(items) = TRAY_THEME_ITEMS.get() {
+        for (style_id, item) in items {
+            let _ = item.set_checked(*style_id == active_style);
+        }
+    }
 }
 
 #[tauri::command]
@@ -564,6 +582,157 @@ async fn cancel_sleep_shutdown() -> Result<(), String> {
     }
 }
 
+#[cfg(target_os = "windows")]
+fn find_spotify_main_windows() -> Vec<(isize, bool)> {
+    struct SearchCtx {
+        found: Vec<(isize, bool)>,
+    }
+
+    unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        let ctx = &mut *(lparam.0 as *mut SearchCtx);
+
+        // Only top-level unowned windows with a title and Chromium widget class
+        if let Ok(owner) = GetWindow(hwnd, GW_OWNER) {
+            if !owner.0.is_null() {
+                return BOOL(1);
+            }
+        }
+        if GetWindowTextLengthW(hwnd) == 0 {
+            return BOOL(1);
+        }
+
+        let mut class_buf = [0u16; 64];
+        let class_len = GetClassNameW(hwnd, &mut class_buf);
+        if class_len <= 0 {
+            return BOOL(1);
+        }
+        let class_name = String::from_utf16_lossy(&class_buf[..class_len as usize]);
+        if !class_name.starts_with("Chrome_WidgetWin_") {
+            return BOOL(1);
+        }
+
+        let mut pid: u32 = 0;
+        GetWindowThreadProcessId(hwnd, Some(&mut pid));
+        if pid == 0 {
+            return BOOL(1);
+        }
+
+        if let Ok(proc_handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) {
+            let mut path_buf = [0u16; 512];
+            let mut len = path_buf.len() as u32;
+            let ok = QueryFullProcessImageNameW(
+                proc_handle,
+                PROCESS_NAME_WIN32,
+                windows::core::PWSTR(path_buf.as_mut_ptr()),
+                &mut len,
+            );
+            let _ = CloseHandle(proc_handle);
+            if ok.is_ok() && len > 0 {
+                let exe = String::from_utf16_lossy(&path_buf[..len as usize]).to_lowercase();
+                if exe.ends_with("\\spotify.exe") {
+                    let visible = IsWindowVisible(hwnd).as_bool();
+                    ctx.found.push((hwnd.0 as isize, visible));
+                }
+            }
+        }
+        BOOL(1)
+    }
+
+    let mut ctx = SearchCtx { found: Vec::new() };
+    unsafe {
+        let _ = EnumWindows(Some(enum_proc), LPARAM(&mut ctx as *mut _ as isize));
+    }
+    ctx.found
+}
+
+fn toggle_spotify_tray_windows(hidden_store: &Arc<std::sync::Mutex<Vec<isize>>>) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let windows = find_spotify_main_windows();
+        let visible_hwnds: Vec<isize> = windows
+            .iter()
+            .filter(|(_, vis)| *vis)
+            .map(|(h, _)| *h)
+            .collect();
+
+        if !visible_hwnds.is_empty() {
+            unsafe {
+                for &raw in &visible_hwnds {
+                    let _ = ShowWindow(HWND(raw as *mut _), SW_HIDE);
+                }
+            }
+            if let Ok(mut guard) = hidden_store.lock() {
+                *guard = visible_hwnds;
+            }
+            return Ok(true);
+        }
+
+        // Restore previously hidden HWNDs or any hidden Spotify main window
+        let mut to_restore: Vec<isize> = hidden_store
+            .lock()
+            .map(|mut g| std::mem::take(&mut *g))
+            .unwrap_or_default();
+        if to_restore.is_empty() {
+            to_restore = windows.into_iter().map(|(h, _)| h).collect();
+        }
+        if to_restore.is_empty() {
+            return Err("Jendela Spotify Desktop tidak ditemukan".to_string());
+        }
+        unsafe {
+            for &raw in &to_restore {
+                let hwnd = HWND(raw as *mut _);
+                let _ = ShowWindow(hwnd, SW_SHOW);
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+                let _ = SetForegroundWindow(hwnd);
+            }
+        }
+        Ok(false)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = hidden_store;
+        Err("Hanya tersedia di Windows".to_string())
+    }
+}
+
+#[tauri::command]
+async fn toggle_spotify_to_tray(state: State<'_, AppState>) -> Result<bool, String> {
+    let store = state.hidden_spotify_hwnds.clone();
+    tokio::task::spawn_blocking(move || toggle_spotify_tray_windows(&store))
+        .await
+        .map_err(|e| format!("Task gagal: {e}"))?
+}
+
+#[tauri::command]
+async fn get_spotify_tray_state(state: State<'_, AppState>) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        let store = state.hidden_spotify_hwnds.clone();
+        tokio::task::spawn_blocking(move || {
+            let windows = find_spotify_main_windows();
+            if windows.iter().any(|(_, vis)| *vis) {
+                return false;
+            }
+            if !windows.is_empty() {
+                return true;
+            }
+            store.lock().map(|g| !g.is_empty()).unwrap_or(false)
+        })
+        .await
+        .map_err(|e| format!("Task gagal: {e}"))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = state;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
+fn sync_tray_theme(style: String) {
+    update_tray_theme_checks(&style);
+}
+
 #[tauri::command]
 async fn open_shutdown_timer_app() -> Result<(), String> {
     #[cfg(target_os = "windows")]
@@ -597,7 +766,10 @@ fn main() {
         ghost_mode: ghost_mode.clone(),
         anim_gen: Arc::new(AtomicU64::new(0)),
         spotify_auth: Arc::new(Mutex::new(SpotifyAuthState::default())),
+        hidden_spotify_hwnds: Arc::new(std::sync::Mutex::new(Vec::new())),
     };
+
+    let tray_hidden_store = app_state.hidden_spotify_hwnds.clone();
 
     tauri::Builder::default()
         .manage(app_state)
@@ -624,6 +796,9 @@ fn main() {
             schedule_sleep_shutdown,
             cancel_sleep_shutdown,
             open_shutdown_timer_app,
+            toggle_spotify_to_tray,
+            get_spotify_tray_state,
+            sync_tray_theme,
         ])
         .setup(move |app| {
             #[cfg(target_os = "windows")]
@@ -649,11 +824,55 @@ fn main() {
                 }
             }
 
-            // Lightweight Windows System Tray Icon (Show/Hide, Mute Spotify, Quit)
+            // Lightweight Windows System Tray Icon (Show/Hide, Spotify to Tray, Theme, Mute, Quit)
             let show_item = MenuItem::with_id(app, "show_hide", "Show / Hide Widget", true, None::<&str>)?;
+            let spotify_tray_item = MenuItem::with_id(
+                app,
+                "spotify_to_tray",
+                "Spotify ke Tray / Tampilkan",
+                true,
+                None::<&str>,
+            )?;
             let mute_item = MenuItem::with_id(app, "mute_spotify", "Mute / Unmute Spotify (Alt+Shift+M)", true, None::<&str>)?;
+
+            let theme_spotify = CheckMenuItem::with_id(app, "theme_spotify", "Spotify (Green)", true, true, None::<&str>)?;
+            let theme_apple = CheckMenuItem::with_id(app, "theme_apple", "Apple Music (Red)", true, false, None::<&str>)?;
+            let theme_blue = CheckMenuItem::with_id(app, "theme_blue", "Windows 11 (Blue)", true, false, None::<&str>)?;
+            let theme_color = CheckMenuItem::with_id(app, "theme_color", "Color (Dynamic)", true, false, None::<&str>)?;
+            let theme_yellowing = CheckMenuItem::with_id(app, "theme_yellowing", "Yellowing (Warm)", true, false, None::<&str>)?;
+            let _ = TRAY_THEME_ITEMS.set(vec![
+                ("spotify", theme_spotify.clone()),
+                ("apple", theme_apple.clone()),
+                ("blue", theme_blue.clone()),
+                ("color", theme_color.clone()),
+                ("yellowing", theme_yellowing.clone()),
+            ]);
+            let theme_submenu = Submenu::with_items(
+                app,
+                "Tema Widget",
+                true,
+                &[
+                    &theme_spotify,
+                    &theme_apple,
+                    &theme_blue,
+                    &theme_color,
+                    &theme_yellowing,
+                ],
+            )?;
+
+            let sep = PredefinedMenuItem::separator(app)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let tray_menu = Menu::with_items(app, &[&show_item, &mute_item, &quit_item])?;
+            let tray_menu = Menu::with_items(
+                app,
+                &[
+                    &show_item,
+                    &spotify_tray_item,
+                    &mute_item,
+                    &theme_submenu,
+                    &sep,
+                    &quit_item,
+                ],
+            )?;
 
             let tray_icon = tauri::image::Image::new_owned(
                 include_bytes!("../icons/tray_64.rgba").to_vec(),
@@ -665,7 +884,7 @@ fn main() {
                 .menu(&tray_menu)
                 .tooltip("Spotify Mini Widget")
                 .show_menu_on_left_click(false)
-                .on_menu_event(|app, event| match event.id.as_ref() {
+                .on_menu_event(move |app, event| match event.id.as_ref() {
                     "show_hide" => {
                         if let Some(win) = app.get_webview_window("main") {
                             let visible = win.is_visible().unwrap_or(true);
@@ -677,11 +896,25 @@ fn main() {
                             }
                         }
                     }
+                    "spotify_to_tray" => {
+                        if let Ok(hidden) = toggle_spotify_tray_windows(&tray_hidden_store) {
+                            if let Some(win) = app.get_webview_window("main") {
+                                let _ = win.emit("spotify-tray-changed", hidden);
+                            }
+                        }
+                    }
                     "mute_spotify" => {
                         if let Ok(muted) = audio::toggle_spotify_muted() {
                             if let Some(win) = app.get_webview_window("main") {
                                 let _ = win.emit("spotify-mute-changed", muted);
                             }
+                        }
+                    }
+                    id if id.starts_with("theme_") => {
+                        let style = id.trim_start_matches("theme_");
+                        update_tray_theme_checks(style);
+                        if let Some(win) = app.get_webview_window("main") {
+                            let _ = win.emit("tray-set-style", style);
                         }
                     }
                     "quit" => {
